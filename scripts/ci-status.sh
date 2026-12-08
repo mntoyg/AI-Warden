@@ -43,6 +43,11 @@
 # =============================================================================
 set -uo pipefail
 
+# Drain piped input fully so pipefail does not mistake grep's early match for SIGPIPE.
+grep_quiet() {
+    command grep "$@" >/dev/null
+}
+
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 readonly SCRIPT_DIR
 PROJECT_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
@@ -397,7 +402,7 @@ self_test() {
         local ok=1
         [ "$rc" -eq "$want_rc" ] || ok=0
         if [ -n "$want_marker" ]; then
-            printf '%s' "$out" | grep -q "$want_marker" || ok=0
+            printf '%s' "$out" | grep_quiet "$want_marker" || ok=0
         fi
         if [ "$ok" -eq 1 ]; then
             good "self-test ${case_name}: exit ${rc}, saw '${want_marker}'"

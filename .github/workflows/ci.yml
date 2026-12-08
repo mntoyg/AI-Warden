@@ -305,8 +305,17 @@ jobs:
 
       - name: runsc must really be what runs
         run: |
-          docker run --rm --runtime runsc alpine dmesg > /tmp/dmesg.txt
-          grep -q 'Starting gVisor' /tmp/dmesg.txt && echo "gVisor kernel answered: OK"
+          set -euo pipefail
+          name=verify-gvisor-runtime
+          docker rm -f "$name" >/dev/null 2>&1 || true
+          trap 'docker rm -f "$name" >/dev/null 2>&1 || true' EXIT
+          docker run -d --name "$name" --runtime runsc --entrypoint sleep alpine 30 >/dev/null
+          runtime="$(docker inspect --format '{{.State.Running}} {{.HostConfig.Runtime}}' "$name")"
+          if [ "$runtime" != 'true runsc' ]; then
+            echo "::error::Docker did not run the probe container under runsc (observed: $runtime)"
+            exit 1
+          fi
+          echo "Docker ran the probe container under runtime: runsc"
 
       - name: Build both images
         run: ./scripts/warden-cli.sh build --pull

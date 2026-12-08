@@ -29,6 +29,11 @@
 # =============================================================================
 set -uo pipefail
 
+# Drain piped input fully so pipefail does not mistake grep's early match for SIGPIPE.
+grep_quiet() {
+    command grep "$@" >/dev/null
+}
+
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
 export MSYS_NO_PATHCONV=1
@@ -154,7 +159,7 @@ shot "4 - raise the egress filter, then read it back"
 cmd "./scripts/warden-cli.sh up"
 up_out="$("${SCRIPT_DIR}/warden-cli.sh" up 2>&1)"
 printf '%s\n' "$up_out" | tail -4
-if printf '%s\n' "$up_out" | grep -q 'audit trail live'; then
+if printf '%s\n' "$up_out" | grep_quiet 'audit trail live'; then
     good "the audit trail is LIVE - it sent a probe and read its own log back"
     note "this matters: a proxy log once died silently while health stayed green, and"
     note "ten days of egress went unrecorded. 'healthy' is not 'auditable'."
@@ -164,7 +169,7 @@ fi
 cmd "./scripts/warden-cli.sh status"
 status_out="$("${SCRIPT_DIR}/warden-cli.sh" status 2>&1)"
 printf '%s\n' "$status_out" | sed -n '1,14p'
-if printf '%s\n' "$status_out" | grep -q 'audit trail  *live'; then
+if printf '%s\n' "$status_out" | grep_quiet 'audit trail  *live'; then
     good "status agrees, and the sandbox network is internal=true (no route to the internet)"
 else
     bad "status does not report a live audit trail"
@@ -188,25 +193,25 @@ probe+='echo "== through the proxy, ON the allowlist =="; curl -sS -m 25 -o /dev
 ses_out="$("${SCRIPT_DIR}/warden-cli.sh" run "$DEMO_WS" bash -- -lc "$probe" 2>&1)"
 printf '%s\n' "$ses_out" | sed -n '/== whoami ==/,$p' | head -24
 
-if ! printf '%s\n' "$ses_out" | grep -q 'uid=1001(ai_user)'; then
+if ! printf '%s\n' "$ses_out" | grep_quiet 'uid=1001(ai_user)'; then
     bad "the session never ran, so nothing above was measured: $(printf '%s\n' "$ses_out" | tail -2 | tr '\n' ' ')"
 else
     good "uid=1001(ai_user): not root, and there is no sudo in the image"
-    if printf '%s\n' "$ses_out" | grep -qE '^CapBnd:[[:space:]]*0+$'; then
+    if printf '%s\n' "$ses_out" | grep_quiet -E '^CapBnd:[[:space:]]*0+$'; then
         good "CapBnd is all zeros: --cap-drop=ALL is enforced by the kernel, not just requested"
     else
         bad "CapBnd is not empty: $(printf '%s\n' "$ses_out" | grep CapBnd | head -1)"
     fi
-    if printf '%s\n' "$ses_out" | grep -qx 'secrets.json'; then
+    if printf '%s\n' "$ses_out" | grep_quiet -x 'secrets.json'; then
         note "secrets.json is NOT your file - the sandbox seeds honeypot credentials."
         note "Reading one kills the session with exit 99. That is the other video."
     fi
-    if printf '%s\n' "$ses_out" | grep -q 'dns=unresolved'; then
+    if printf '%s\n' "$ses_out" | grep_quiet 'dns=unresolved'; then
         good "bypassing the proxy: no route out at all, and outside names do not even resolve"
     else
         bad "an outside name resolved inside the cage"
     fi
-    if printf '%s\n' "$ses_out" | grep -q 'response 403'; then
+    if printf '%s\n' "$ses_out" | grep_quiet 'response 403'; then
         good "through the proxy: a non-allowlisted name is refused 403 - that proves the ALLOWLIST"
         note "the two shots above prove different things. Do not narrate them as one."
     else
@@ -231,12 +236,12 @@ gitprobe+='cd repo 2>/dev/null && git commit -q --allow-empty -m probe 2>/dev/nu
 gitprobe+='echo "push: $(git push origin HEAD:refs/heads/probe-should-fail 2>&1 | tail -1)"'
 git_out="$("${SCRIPT_DIR}/warden-cli.sh" run "$DEMO_WS" bash -- -lc "$gitprobe" 2>&1)"
 printf '%s\n' "$git_out" | grep -E '^(clone|push):' | head -4
-if printf '%s\n' "$git_out" | grep -q '^clone: ok'; then
+if printf '%s\n' "$git_out" | grep_quiet '^clone: ok'; then
     good "read works: github.com is on the allowlist, so clone and fetch go through the audited proxy"
 else
     bad "the clone inside the cage failed - github.com was not reachable"
 fi
-if printf '%s\n' "$git_out" | grep -qE '^push: .*(could not read Username|Authentication|403)'; then
+if printf '%s\n' "$git_out" | grep_quiet -E '^push: .*(could not read Username|Authentication|403)'; then
     good "write does not: the cage carries no credential, so the agent cannot push on your behalf"
     note "want it to push? put GITHUB_TOKEN in .env - then say out loud that the token reaches"
     note "every repo it can reach, and the trail shows CONNECT github.com:443, not what was pushed."

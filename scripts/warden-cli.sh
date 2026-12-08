@@ -22,6 +22,11 @@
 # =============================================================================
 set -euo pipefail
 
+# Drain piped input fully so pipefail does not mistake grep's early match for SIGPIPE.
+grep_quiet() {
+    command grep "$@" >/dev/null
+}
+
 # Git Bash on Windows rewrites /workspace into a Windows path when it appears
 # as a docker argument. Turn that off for every docker invocation.
 export MSYS_NO_PATHCONV=1
@@ -403,7 +408,7 @@ audit_trail_live() {
     docker exec "$PROXY_CONTAINER" sh -c 'printf "[warden-cli] audit trail probe %s\n" "$0" > /proc/1/fd/2' \
         "$nonce" >/dev/null 2>&1 || return 1
     for _ in 1 2 3 4 5; do
-        if docker logs --since 60s "$PROXY_CONTAINER" 2>&1 | grep -qF "$nonce"; then return 0; fi
+        if docker logs --since 60s "$PROXY_CONTAINER" 2>&1 | grep_quiet -F "$nonce"; then return 0; fi
         sleep 1
     done
     return 1
@@ -766,7 +771,7 @@ verify_model_manifest() {
         *.gguf) ;;
         *) refuse "manifest gguf_file is not a .gguf file (got '${file}')" ;;
     esac
-    printf '%s' "$sha" | grep -qxE '[0-9a-f]{64}' || refuse "manifest gguf_sha256 is not a sha256 (got '${sha}')"
+    printf '%s' "$sha" | grep_quiet -xE '[0-9a-f]{64}' || refuse "manifest gguf_sha256 is not a sha256 (got '${sha}')"
     [ -f "${dir}/${file}" ] || refuse "model file not found: ${dir}/${file}"
     actual="$(file_sha256 "${dir}/${file}")"
     if [ "$actual" != "$sha" ]; then
@@ -782,7 +787,7 @@ verify_model_manifest() {
 # layer offloaded, or it is not a GPU session. Prints "N/N" on success.
 gpu_offload_verdict() {
     local log="$1" counts n m
-    if printf '%s\n' "$log" | grep -q 'no usable GPU found'; then return 1; fi
+    if printf '%s\n' "$log" | grep_quiet 'no usable GPU found'; then return 1; fi
     counts="$(printf '%s\n' "$log" | sed -n 's/.*load_tensors: offloaded \([0-9][0-9]*\)\/\([0-9][0-9]*\) layers to GPU.*/\1 \2/p' | tail -1)"
     [ -n "$counts" ] || return 1
     n="${counts% *}"; m="${counts#* }"
