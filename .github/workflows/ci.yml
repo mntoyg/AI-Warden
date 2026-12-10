@@ -150,6 +150,8 @@ jobs:
     timeout-minutes: 30
     outputs:
       image_artifact_id: ${{ steps.upload_image_artifact.outputs['artifact-id'] }}
+      agent_image_id: ${{ steps.export_images.outputs.agent_image_id }}
+      proxy_image_id: ${{ steps.export_images.outputs.proxy_image_id }}
     steps:
       - uses: actions/checkout@v5
 
