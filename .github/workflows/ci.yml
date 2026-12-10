@@ -204,6 +204,26 @@ jobs:
             aquasec/trivy:latest image --scanners vuln --severity HIGH,CRITICAL \
             --ignore-unfixed --quiet ai-warden/agent:latest || true
 
+      - name: Measure combined image export size (PR diagnostic)
+        if: github.event_name == 'pull_request'
+        run: |
+          set -o pipefail
+          if bytes="$(docker image save ai-warden/agent:latest ai-warden/egress-proxy:latest | wc -c)"; then
+            printf 'Combined Docker image export: %s bytes\n' "$bytes"
+            if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+              if ! {
+                printf '### Pull-request image export size\n\n'
+                printf 'Combined Docker save stream (agent + proxy): `%s` bytes\n\n' "$bytes"
+                printf 'Measured by streaming `docker image save` to `wc -c`; no archive was written.\n'
+              } >> "$GITHUB_STEP_SUMMARY"; then
+                echo "::warning::could not write the image export measurement to the step summary"
+              fi
+            else
+              echo "::warning::GITHUB_STEP_SUMMARY is unavailable; image export size is only in the log"
+            fi
+          else
+            echo "::warning::could not measure combined Docker image export; the CVE gate is unaffected"
+          fi
   # ===========================================================================
   integration:
     name: Isolation drills (real ext4)
