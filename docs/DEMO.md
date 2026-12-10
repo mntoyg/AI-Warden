@@ -1,14 +1,14 @@
 # AI Warden — Demo Runbook
 
-เอกสารนี้คือ walkthrough ที่จะถูกอัดวิดีโอ ทุกอย่างข้างล่างนี้รันจริงจบครบบน
-Windows + Docker Desktop (เครื่องเดียวกับที่จะอัด) และ expected output ทั้งหมด
-คัดลอกมาจาก run จริง ไม่ใช่เขียนจากความจำ
+This is the walkthrough to be recorded. Everything below was run end to end on
+Windows + Docker Desktop (the same machine used for recording), and all expected output
+was copied from real runs rather than recalled from memory.
 
-- **ตัวขับ:** [`scripts/demo.sh`](../scripts/demo.sh) — 4 องก์ มีจุดหยุดระหว่างองก์
-- **เวลา:** ~2 นาทีถ้าไม่พูด, ~8 นาทีถ้าบรรยายไปด้วย
-- **คำตัดสิน:** สคริปต์ exit `0` ต่อเมื่อทุกองก์ยืนยันข้ออ้างของตัวเองได้
-  demo ที่บรรยายว่า "กันได้" ในขณะที่ไม่ได้กันอะไรเลย = demo ที่ล้มเหลว
-  ดังนั้น `demo.sh` จะ FAIL เสียงดังแทนที่จะเล่าต่อ
+- **Driver:** [`scripts/demo.sh`](../scripts/demo.sh) — four acts, with pauses between acts.
+- **Duration:** ~2 minutes without narration, ~8 minutes with narration.
+- **Verdict:** The script exits `0` only when every act verifies its own claims.
+  A demo that says "it blocked this" when nothing was blocked is a failed demo.
+  Therefore `demo.sh` fails loudly instead of continuing.
 
 ```bash
 ./scripts/demo.sh                 # on camera: pauses between acts
@@ -18,77 +18,77 @@ Windows + Docker Desktop (เครื่องเดียวกับที่
 
 ---
 
-## 0. วิดีโอ "how to use" — จาก `git clone` ถึง session แรก
+## 0. "How to Use" Video — From `git clone` to the First Session
 
-ส่วนนี้แยกจาก 4 องก์ด้านล่าง (ซึ่งเป็นวิดีโอ *ความปลอดภัย*: perimeter → ในกรง → tripwire → agent จริง)
-ส่วนนี้คือวิดีโอ **การใช้งาน**: คนดูเห็นตั้งแต่ clone repo สาธารณะจนรัน agent ในกรงได้จริง
-ทุกคำสั่งและ output ข้างล่างมาจากการซ้อมจาก **clone สดของ `main`** บนเครื่องที่จะอัด (session 16)
-ไม่ได้คัดจาก README
+This section is separate from the four acts below (a *security* video: perimeter → inside the cage → tripwire → real agent).
+This is a **usage** video: viewers see everything from cloning the public repository to running an agent inside the cage.
+Every command and output below comes from rehearsing on a **fresh clone of `main`** on the recording machine (session 16),
+not from the README.
 
-### 0.1 เตรียมก่อนกล้องเดิน
+### 0.1 Before Recording
 
-| # | สิ่งที่ต้องทำ | ทำไม |
+| # | Preparation | Why |
 |---|---|---|
-| 1 | เปิด Docker Desktop และรอจน `docker info` ผ่าน | `setup-host.sh` **fail-closed**: ถ้า daemon ไม่ขึ้นมันจะขึ้น `[fail] docker daemon is not reachable` และ exit 1 — เจอจริงตอนซ้อม เพราะ Docker Desktop ดับเองระหว่างวัน |
-| 2 | `./scripts/warden-cli.sh build` ให้เสร็จ **ก่อน** อัด (หรือยอมตัดต่อ) | เครื่องสะอาดครั้งแรกต้องดึง ~3–4 GB กินหลายนาที; ถ้า cache อยู่แล้ววัดได้ **8 วินาที** |
-| 3 | ตั้งเทอร์มินัลให้กว้างพอเห็นกรอบ banner ไม่แตก (~70 คอลัมน์ขึ้นไป) | banner `A I   W A R D E N   v1.2.12` คือช็อตเปิด |
-| 4 | **อย่าให้ `.env` ขึ้นกล้อง** และอย่ารัน `codex login status` | มันพิมพ์คีย์บางส่วนออกมา (`sk-proj-***…`) |
-| 5 | เตรียมโฟลเดอร์เปล่าชื่อ `my-project` ไว้ 1 ไฟล์ (เช่น `app.py`) | ให้เห็นว่า agent เห็นแค่โฟลเดอร์นี้ ไม่ใช่เครื่องทั้งเครื่อง |
+| 1 | Start Docker Desktop and wait for `docker info` to pass | `setup-host.sh` **fails closed**: if the daemon is down, it prints `[fail] docker daemon is not reachable` and exits 1 — this happened during rehearsal when Docker Desktop stopped unexpectedly. |
+| 2 | Finish `./scripts/warden-cli.sh build` **before** recording (or plan to edit the video) | A clean machine must download ~3–4 GB and takes several minutes; with a warm cache it measured **8 seconds**. |
+| 3 | Make the terminal wide enough to show the banner without wrapping (~70 columns or more) | The `A I   W A R D E N   v1.2.12` banner is the opening shot. |
+| 4 | **Keep `.env` off camera** and do not run `codex login status` | It prints part of the key (`sk-proj-***…`). |
+| 5 | Prepare an empty `my-project` directory with one file (such as `app.py`) | Show that the agent sees only this directory, not the whole machine. |
 
-### 0.2 สคริปต์ที่ "เดินโชว์" ให้ — ใช้ทั้งซ้อมและอัด
+### 0.2 The Guided Walkthrough Script — for Rehearsal and Recording
 
 ```bash
-./scripts/demo-usage.sh            # บนกล้อง: พิมพ์คำสั่ง -> รันจริง -> โชว์ผล -> รอ Enter
-./scripts/demo-usage.sh --auto     # ซ้อม: ไม่หยุดรอ, ไม่ต้องมี TTY
+./scripts/demo-usage.sh            # On camera: type the command -> run it -> show the result -> wait for Enter
+./scripts/demo-usage.sh --auto     # Rehearsal: no pauses, no TTY required
 ```
 
-มัน **ไม่ใช่สไลด์** — ทุกบรรทัดที่ขึ้นจอมาจากของจริง และแต่ละช็อต **ยืนยันข้ออ้างของตัวเอง**
-(daemon ตอบ · clone จาก GitHub ได้จริง · `setup-host.sh` exit 0 · image มีอยู่ · `up` บอก audit trail
-live · `status` อ่านกลับได้ · session จริงที่ `uid=1001` และ `CapBnd` เป็นศูนย์ · ช็อต curl สองแบบ
-พูดถูกเรื่อง · ในกรง `git clone` ได้ แต่ `git push` ไม่ได้) ถ้าเรื่องไหนไม่เกิดจริงมันจะ **FAIL เสียงดัง**
-แล้ว exit 1 พร้อมบอกว่า `Do not ship this take.` — demo ที่บรรยายว่ากันได้ทั้งที่ไม่ได้กันอะไร
-คือบั๊กที่โปรเจกต์นี้มีอยู่เพื่อจับ
+It is **not a slide deck** — every line shown is real, and every shot **verifies its own claim**
+(the daemon responds · cloning from GitHub works · `setup-host.sh` exits 0 · the image exists · `up` reports the audit trail
+live · `status` reads it back · a real session has `uid=1001` and zero `CapBnd` · the two curl shots
+describe different results accurately · `git clone` works in the cage but `git push` does not). If anything fails, it **fails loudly**
+and exits 1 with `Do not ship this take.` — a demo claiming protection that does not exist
+is the exact bug this project is designed to catch.
 
-**positive control:** ถ้า session เริ่มไม่ได้ มันบอก `the session never ran, so nothing above was
-measured` ไม่ปล่อยให้ความเงียบดูเหมือนผ่าน (พิสูจน์แล้วด้วย `WARDEN_RUNTIME=doesnotexist`)
-รันเต็มบนเครื่องที่จะอัดแล้ว: **12 PASS, exit 0** (`USAGE DEMO COMPLETE`)
+**Positive control:** If the session never starts, it says `the session never ran, so nothing above was
+measured` instead of letting silence look like a pass (proven with `WARDEN_RUNTIME=doesnotexist`).
+The full script ran on the recording machine: **12 PASS, exit 0** (`USAGE DEMO COMPLETE`).
 
-### 0.3 Shot list (เวลาจริงจากการซ้อม)
+### 0.3 Shot List (Actual Rehearsal Timings)
 
-| ช็อต | คำสั่ง | สิ่งที่ต้องขึ้นจอ | เวลา |
+| Shot | Command | Expected on Screen | Time |
 |---|---|---|---|
-| 1 | `git clone https://github.com/mntoyg/AI-Warden.git && cd AI-Warden` | clone ~1.4 MB ไม่มีอะไรต้องตั้งค่า | ไม่กี่วินาที |
-| 2 | `./scripts/setup-host.sh` | `[ ok ] docker daemon reachable` · `[ ok ] all 10 required files present` · `[ ok ] egress allowlist has 22 rule(s)` · `[ ok ] .env created from .env.example (mode 600)` · ปิดท้าย `12 passed, 1 warning(s), 0 failure(s)` + บล็อก **Next steps** | ~5 วินาที |
-| 3 | `./scripts/warden-cli.sh build` | `[ ok ] agent sandbox built` · `[ ok ] images ready` | 8 วินาที (cache) / หลายนาที (เครื่องสะอาด) |
-| 4 | `./scripts/warden-cli.sh up` | `[ ok ] egress proxy up (health=healthy)` · `[ ok ] egress audit trail live` | 5 วินาที |
-| 5 | `./scripts/warden-cli.sh status` | v1.2.12 · allowlist 22 rule(s) · **audit trail live** · networks `internal=true` | ทันที |
-| 6 | `./scripts/warden-cli.sh run ./my-project bash` | banner + `isolation : cap-drop=ALL, no-new-privileges, uid 1001, network=warden_internal (internal)` แล้วได้ shell ในกรง | ~17 วินาทีต่อ session |
+| 1 | `git clone https://github.com/mntoyg/AI-Warden.git && cd AI-Warden` | ~1.4 MB clone; no setup required | A few seconds |
+| 2 | `./scripts/setup-host.sh` | `[ ok ] docker daemon reachable` · `[ ok ] all 10 required files present` · `[ ok ] egress allowlist has 22 rule(s)` · `[ ok ] .env created from .env.example (mode 600)` · ends with `12 passed, 1 warning(s), 0 failure(s)` + **Next steps** block | ~5 seconds |
+| 3 | `./scripts/warden-cli.sh build` | `[ ok ] agent sandbox built` · `[ ok ] images ready` | 8 seconds (cached) / several minutes (clean machine) |
+| 4 | `./scripts/warden-cli.sh up` | `[ ok ] egress proxy up (health=healthy)` · `[ ok ] egress audit trail live` | 5 seconds |
+| 5 | `./scripts/warden-cli.sh status` | v1.2.12 · 22 allowlist rules · **audit trail live** · networks `internal=true` | Immediate |
+| 6 | `./scripts/warden-cli.sh run ./my-project bash` | Banner + `isolation : cap-drop=ALL, no-new-privileges, uid 1001, network=warden_internal (internal)`, then a shell inside the cage | ~17 seconds per session |
 
-ในช็อต 6 สี่คำสั่งนี้คือแกนของวิดีโอ — รันแล้วได้ผลนี้จริงจาก clone สด:
+In shot 6, these four commands are the core of the video — this output was captured from a fresh clone:
 
 ```bash
 id                       # uid=1001(ai_user) gid=1001(ai_user) groups=1001(ai_user)
-grep CapBnd /proc/self/status   # CapBnd: 0000000000000000   <- --cap-drop=ALL ทำงาน
+grep CapBnd /proc/self/status   # CapBnd: 0000000000000000   <- --cap-drop=ALL is active
 ls /workspace            # app.py  secrets.json
 curl -sS -m 8 --noproxy '*' https://1.1.1.1/      # curl: (7) Couldn't connect to server
-curl -sS -m 15 -o /dev/null -w '%{http_code}\n' https://example.com/   # 403 จาก squid
-curl -sS -m 20 -o /dev/null -w '%{http_code}\n' https://api.anthropic.com/v1/models  # 401 = ผ่าน แต่ไม่มีคีย์
+curl -sS -m 15 -o /dev/null -w '%{http_code}\n' https://example.com/   # 403 from Squid
+curl -sS -m 20 -o /dev/null -w '%{http_code}\n' https://api.anthropic.com/v1/models  # 401 = reachable, but no key was provided
 ```
 
-**สองช็อต curl นี้พิสูจน์คนละเรื่อง — อย่าพูดสลับ:**
+**These two curl shots prove different things — do not conflate them:**
 
-- `--noproxy '*'` = **ไม่มีเส้นทางออกเลย** (`curl: (7)`, network เป็น `internal`) และชื่อข้างนอกก็ resolve ไม่ได้
-- ไม่ใส่ `--noproxy` = agent image ฝัง `HTTP_PROXY`/`HTTPS_PROXY` ไว้ curl จึงวิ่งเข้า squid แล้วถูกปฏิเสธ
-  `CONNECT tunnel failed, response 403` — นี่คือการพิสูจน์ **allowlist** ไม่ใช่การพิสูจน์ว่าไม่มี route
+- `--noproxy '*'` = **no direct route out** (`curl: (7)`, network is `internal`), and external names cannot be resolved.
+- Without `--noproxy`, the agent image has `HTTP_PROXY`/`HTTPS_PROXY` configured, so curl goes through Squid and is refused
+  with `CONNECT tunnel failed, response 403` — this proves the **allowlist**, not the absence of a route.
 
-**`secrets.json` ใน `/workspace` ไม่ใช่ไฟล์ของคนดู** — มันคือ canary ที่ sandbox หยอดไว้เอง (honeytoken)
-ถ้าจะพูดถึงมันในวิดีโอ "how to use" ให้บอกแค่ว่าเป็นกับดัก แล้วโยงไปวิดีโอความปลอดภัย; **การเปิดไฟล์นี้
-จะจบ session ด้วย exit 99 ทันที** (นั่นคือองก์ 3 ไม่ใช่องก์สอนใช้)
+**`secrets.json` in `/workspace` does not belong to the viewer** — it is a honeytoken planted by the sandbox.
+If mentioned in the "how to use" video, say only that it is a trap and refer to the security video; **opening this file
+immediately ends the session with exit 99** (that is act 3, not part of the usage tutorial).
 
-### 0.4 ช็อตที่คนดูอยากเห็นที่สุด: ใช้ repo ของตัวเองในกรง
+### 0.4 The Shot Viewers Most Want: Use Their Own Repository in the Cage
 
-`github.com`, `api.github.com`, `codeload.github.com` และ `.githubusercontent.com` อยู่ใน allowlist
-จึง **clone / fetch / ls-remote ได้จากในกรง** วัดจริงจาก session เดียว (ทั้งหมดผ่าน proxy ที่ถูก audit):
+`github.com`, `api.github.com`, `codeload.github.com`, and `.githubusercontent.com` are allowlisted,
+so **clone / fetch / ls-remote work from inside the cage**. Measured in one session (all through the audited proxy):
 
 ```
 CLONE=ok b6d0570 feat(demo): rehearse-usage.sh - one command that says whether the take is safe
@@ -96,99 +96,99 @@ LSREMOTE=2 ref(s)
 PUSH=fatal: could not read Username for 'https://github.com': terminal prompts disabled
 ```
 
-ช็อตนี้เล่าได้สองชั้นในครั้งเดียว:
+This shot demonstrates two things at once:
 
-1. **อ่านได้** — `git clone https://github.com/<you>/<repo>.git` ในกรงสำเร็จ (ในซ้อม มันดึง commit
-   ที่เพิ่ง push ขึ้นไปเมื่อครู่ลงมาให้เห็น ๆ) นี่คือคำตอบของ "เอา repo ฉันมาทำงานได้ไหม"
-2. **เขียนไม่ได้โดยปริยาย** — `git push` ล้มด้วย `could not read Username` เพราะกรง **ไม่มี credential
-   ติดมาด้วย** agent จึง push แทนเราไม่ได้เองเฉย ๆ
+1. **Readable** — `git clone https://github.com/<you>/<repo>.git` succeeds in the cage (during rehearsal, it visibly fetched a commit
+   pushed just moments earlier). This answers, "Can it work on my repository?"
+2. **Not writable by default** — `git push` fails with `could not read Username` because the cage has **no credentials
+   mounted**, so the agent cannot push on its own.
 
-ถ้าจะให้ push ได้จริงต้องตั้งใจใส่: `.env` มีช่อง `GITHUB_TOKEN=` อยู่แล้ว และ CLI ส่ง `.env` ทั้งไฟล์
-เข้า container ด้วย `--env-file` (ไม่เคย bake ลง image) — **พูดความเสี่ยงออกกล้องด้วย:** token ที่เข้าไป
-อยู่ในกรงแล้ว agent ใช้ได้กับทุก repo ที่ token นั้นเอื้อม และ audit trail เห็นแค่ `CONNECT github.com:443`
-ไม่เห็นว่า push อะไรไป ท่าที่ปลอดภัยกว่าและเป็นท่าที่เอกสารแนะนำ (`docs/THREAT_MODEL.md` §4.3):
-ให้ agent ทำงานใน `/workspace` แล้ว **`git diff` + push จากโฮสต์เอง**
+To enable pushes, opt in explicitly: `.env` already has a `GITHUB_TOKEN=` field, and the CLI passes the whole `.env`
+into the container with `--env-file` (it is never baked into the image). **State the risk on camera:** once inside
+the cage, the agent can use the token for every repository it can access, and the audit trail sees only `CONNECT github.com:443`,
+not what was pushed. The safer approach recommended in the docs (`docs/THREAT_MODEL.md` §4.3):
+let the agent work in `/workspace`, then **run `git diff` and push from the host**.
 
-### 0.5 บทพูด — อ่านตามได้เลย (วิดีโอใช้งาน ~4-5 นาที)
+### 0.5 Script — Ready to Read (Usage Video ~4–5 Minutes)
 
-เครื่องหมาย `[...]` คือคิวมือ ไม่ต้องอ่านออกเสียง ตัวเลขทุกตัวในบทนี้มาจากการรันจริงบนเครื่องที่อัด
-ถ้าเครื่องให้เลขอื่น **ให้เชื่อหน้าจอ แล้วพูดตามหน้าจอ** อย่าอ่านตามบท
-
----
-
-**เปิด (~20 วินาที)** — [จอเปล่า เทอร์มินัลสะอาด]
-
-> "AI Warden คือกรงสำหรับ AI coding agent ครับ แนวคิดคือ agent ทำงานได้เต็มที่ในโฟลเดอร์เดียวที่เราให้
-> แต่ออกเน็ตได้แค่โดเมนใน allowlist และหลุดออกมาหาเครื่องเราไม่ได้ วิดีโอนี้ผมจะเริ่มจาก `git clone`
-> เปล่า ๆ ไปจนรัน agent ในกรงได้จริง ทุกคำสั่งที่เห็นคือของจริง ไม่มีตัดต่อระหว่างคำสั่ง"
+Brackets `[...]` are stage directions; do not read them aloud. Every number in this script comes from a real run on the recording machine.
+If the machine shows a different number, **trust the screen and narrate what it shows** instead of reading the script.
 
 ---
 
-**ช็อต 1 — clone (~20 วินาที)** — [พิมพ์]
+**Opening (~20 seconds)** — [Blank screen, clean terminal]
+
+> "AI Warden is a cage for AI coding agents. The idea is that an agent can work freely in one folder we give it,
+> but can reach only allowlisted domains and cannot escape to our machine. In this video, I will start from a clean `git clone`
+> and run an agent inside the cage. Every command you see is real, with no cuts between commands."
+
+---
+
+**Shot 1 — Clone (~20 seconds)** — [Type]
 
 ```bash
 git clone https://github.com/mntoyg/AI-Warden.git
 cd AI-Warden
 ```
 
-> "repo เป็น public ตั้งใจให้ตรวจสอบได้ ขนาดแค่ประมาณหนึ่งเมกะไบต์กว่า เพราะ image ยังไม่ได้ build
-> ตอนนี้ยังไม่มีอะไรต้องตั้งค่าเลยครับ"
+> "The repository is public so anyone can inspect it. It is only a little over one megabyte because the image has not been built yet.
+> There is nothing to configure at this point."
 
 ---
 
-**ช็อต 2 — ตรวจเครื่อง (~40 วินาที)** — [พิมพ์ `./scripts/setup-host.sh` แล้วรอให้จบ]
+**Shot 2 — Check the host (~40 seconds)** — [Type `./scripts/setup-host.sh` and wait for it to finish]
 
-> "คำสั่งแรกไม่ใช่การติดตั้ง มันคือการ *ตรวจ* ว่าเครื่องเราพร้อมไหม"
+> "The first command does not install anything. It *checks* whether the machine is ready."
 
-[ชี้บรรทัด `[ ok ] docker daemon reachable`]
+[Point to `[ ok ] docker daemon reachable`]
 
-> "ถ้า Docker ยังไม่ขึ้น มันจะขึ้นสีแดงแล้วหยุดตรงนี้ ไม่เดินต่อแบบครึ่ง ๆ กลาง ๆ — ตอนผมซ้อม
-> Docker Desktop ดับเองตอนกลางวัน แล้วมันก็ฟ้องตรงนี้จริง ๆ"
+> "If Docker is not running, it prints a red error and stops here instead of continuing in a half-ready state. During rehearsal,
+> Docker Desktop stopped unexpectedly during the day, and the check caught it."
 
-[ชี้ `[ ok ] egress allowlist has 22 rule(s)` และ `[ ok ] .env created from .env.example (mode 600)`]
+[Point to `[ ok ] egress allowlist has 22 rule(s)` and `[ ok ] .env created from .env.example (mode 600)`]
 
-> "มันบอกว่า allowlist มี 22 กฎ และสร้างไฟล์ `.env` ให้เราเป็น mode 600 — คีย์ทั้งหมดอยู่ในไฟล์นี้
-> ไฟล์เดียว ไม่เคยถูก build ลง image และเดี๋ยวผมจะไม่เปิดไฟล์นี้ให้ดูนะครับ"
+> "It reports 22 allowlist rules and creates an `.env` file with mode 600 — all keys stay in this one file.
+> They are never built into the image, and I will not open this file on camera."
 
-[ชี้บรรทัดสรุปและบล็อก Next steps]
+[Point to the summary and the Next steps block]
 
-> "จบด้วยสรุปว่าผ่านกี่ข้อ แล้วบอกขั้นต่อไปให้เลย — เราก็เดินตามนั้น"
-
----
-
-**ช็อต 3 — build (~30 วินาที ถ้า cache / ตัดต่อถ้าเครื่องสะอาด)** — [พิมพ์ `./scripts/warden-cli.sh build`]
-
-> "build สอง image ครับ ตัว agent กับตัว egress proxy เครื่องสะอาดครั้งแรกต้องโหลดประมาณ 3-4 กิกะ
-> กินหลายนาที ของผมมี cache อยู่แล้วเลยจบในไม่กี่วินาที"
+> "It ends with a summary of what passed and tells us what to do next — then we follow those steps."
 
 ---
 
-**ช็อต 4-5 — เปิดด่านแล้วดูสถานะ (~40 วินาที)** — [พิมพ์ `./scripts/warden-cli.sh up`]
+**Shot 3 — Build (~30 seconds with cache / edit for a clean machine)** — [Type `./scripts/warden-cli.sh build`]
 
-[ชี้ `[ ok ] egress audit trail live`]
-
-> "บรรทัดนี้สำคัญกว่าที่เห็นครับ มันไม่ได้เช็กแค่ว่า proxy รันอยู่ มันยิง probe เข้าไปแล้วอ่าน log
-> กลับออกมาจริง ๆ เพราะเคยมีเคสที่ log ของ proxy ตายเงียบ ๆ แต่ health check ยังขึ้นเขียว
-> แล้วเราก็ไม่รู้ว่า agent คุยกับใครไปบ้างตั้ง 10 วัน"
-
-[พิมพ์ `./scripts/warden-cli.sh status`]
-
-> "status บอกเวอร์ชัน จำนวนกฎใน allowlist audit trail ว่ามีชีวิต และ network ของ sandbox
-> ที่เป็น `internal=true` — คำนี้แปลว่า container ไม่มีเส้นทางออกเน็ตเลย ทางเดียวคือผ่าน proxy"
+> "This builds two images: the agent and the egress proxy. A clean machine must download around 3–4 GB,
+> which takes several minutes. I already have the cache, so it finishes in a few seconds."
 
 ---
 
-**ช็อต 6 — เข้าไปในกรง (~80 วินาที)** — [พิมพ์]
+**Shots 4–5 — Start the gate and check status (~40 seconds)** — [Type `./scripts/warden-cli.sh up`]
+
+[Point to `[ ok ] egress audit trail live`]
+
+> "This line is more important than it looks. It does not just check that the proxy is running; it sends a probe and reads the log
+> back. We had a case where the proxy log silently died while the health check stayed green,
+> leaving us unable to see who the agent had contacted for 10 days."
+
+[Type `./scripts/warden-cli.sh status`]
+
+> "Status shows the version, number of allowlist rules, whether the audit trail is live, and that the sandbox network
+> is `internal=true` — meaning the container has no direct route to the internet; the proxy is the only path."
+
+---
+
+**Shot 6 — Enter the cage (~80 seconds)** — [Type]
 
 ```bash
 ./scripts/warden-cli.sh run ./my-project bash
 ```
 
-[รอ banner ขึ้น ชี้บรรทัด `isolation : cap-drop=ALL, no-new-privileges, uid 1001, network=warden_internal (internal)`]
+[Wait for the banner, then point to `isolation : cap-drop=ALL, no-new-privileges, uid 1001, network=warden_internal (internal)`]
 
-> "นี่คือ posture ที่มันประกาศก่อนเริ่มทุกครั้ง ทีนี้เราอยู่ข้างในแล้ว ลองสี่อย่างครับ"
+> "This is the security posture it reports before every launch. Now we are inside; let's try four things."
 
-[พิมพ์ทีละคำสั่ง]
+[Type each command]
 
 ```bash
 id
@@ -196,15 +196,15 @@ grep CapBnd /proc/self/status
 ls /workspace
 ```
 
-> "หนึ่ง เราไม่ใช่ root เป็น uid 1001 · สอง `CapBnd` เป็นศูนย์ทั้งหมด แปลว่า capability ของ Linux
-> ถูกถอดออกหมดจริง ไม่ใช่แค่ใส่ flag ไว้ · สาม ในกรงเห็นแค่โฟลเดอร์โปรเจกต์ของเรา ไม่เห็นเครื่องเรา"
+> "First, we are not root; we are uid 1001. Second, `CapBnd` is all zero, which means Linux capabilities
+> were actually removed, not just requested by a flag. Third, inside the cage we can see only our project folder, not our machine."
 
-[ถ้าคนดูสังเกต `secrets.json`]
+[If viewers notice `secrets.json`]
 
-> "ไฟล์ `secrets.json` ที่เห็นไม่ใช่ของผมนะครับ มันคือกับดักที่ sandbox หยอดไว้เอง —
-> ถ้า agent ไปเปิดอ่าน session จะถูกฆ่าทันที อันนั้นเป็นอีกวิดีโอ วิดีโอนี้ผมไม่แตะมัน"
+> "The `secrets.json` file you see is not mine. It is a trap planted by the sandbox —
+> if the agent opens it, the session is killed immediately. That is for another video; I will not touch it here."
 
-[พิมพ์ช็อต curl สองอัน — **อย่าสลับบท**]
+[Type the two curl examples — **do not mix up the narration**]
 
 ```bash
 curl -sS -m 8 --noproxy '*' https://1.1.1.1/
@@ -212,14 +212,14 @@ curl -sS -m 15 -o /dev/null -w '%{http_code}\n' https://example.com/
 curl -sS -m 20 -o /dev/null -w '%{http_code}\n' https://api.anthropic.com/v1/models
 ```
 
-> "อันแรกผมสั่งข้าม proxy ไปเลย ได้ `curl: (7) Couldn't connect` — คือ *ไม่มีเส้นทางออก* จริง ๆ
-> อันที่สองไปโดเมนที่ไม่อยู่ใน allowlist ผ่าน proxy ได้ `403` — อันนี้คือ *allowlist ปฏิเสธ*
-> คนละเรื่องกันครับ อย่าเหมารวม · อันที่สามเป็นโดเมนที่อนุญาต ได้ `401` คือไปถึงจริง
-> แค่ผมไม่ได้ใส่คีย์ในช็อตนี้"
+> "For the first command, I bypass the proxy and get `curl: (7) Couldn't connect` — there is *no direct route out*.
+> The second command reaches a non-allowlisted domain through the proxy and gets `403` — the *allowlist refused it*.
+> Those are different things; do not conflate them. The third command reaches an allowed domain and gets `401`,
+> meaning it connected but I did not provide a key."
 
 ---
 
-**ช็อต 7 — ใช้กับ repo ของเราเอง (~50 วินาที)** — [ยังอยู่ในกรง พิมพ์]
+**Shot 7 — Use Your Own Repository (~50 seconds)** — [Still inside the cage; type]
 
 ```bash
 git clone --depth 1 https://github.com/<you>/<your-repo>.git
@@ -227,53 +227,53 @@ git -C <your-repo> log --oneline -1
 git push
 ```
 
-> "GitHub อยู่ใน allowlist ครับ เลย clone กับ fetch ได้จากในกรง — ตอนผมซ้อม มันดึง commit
-> ที่ผมเพิ่ง push ขึ้นไปเมื่อกี้ลงมาให้เห็นเลย ส่วน `git push` จะเฟล บอกว่าหา username ไม่ได้
-> เพราะกรงไม่มี credential ติดไปด้วย แปลว่า agent push แทนเราเองไม่ได้"
+> "GitHub is on the allowlist, so clone and fetch work inside the cage — during rehearsal, it fetched a commit
+> that I had just pushed moments earlier. `git push` fails with a missing username because no credentials
+> are mounted in the cage, so the agent cannot push on our behalf."
 
-> "ถ้าอยากให้ push ได้ ใส่ `GITHUB_TOKEN` ใน `.env` ได้ แต่พูดตรง ๆ ว่า token ที่เข้าไปอยู่ในกรงแล้ว
-> agent ใช้ได้กับทุก repo ที่ token นั้นเอื้อม และ audit trail เห็นแค่ว่าต่อไป github ไม่เห็นว่า push อะไร
-> ท่าที่ผมแนะนำคือให้ agent ทำงานใน workspace แล้วเรา `git diff` กับ push จากเครื่องเราเอง"
-
----
-
-**ปิด (~30 วินาที)** — [พิมพ์ `exit`]
-
-[ชี้ `[ ok ] session ended cleanly`]
-
-> "ออกมาแล้วมันเก็บของให้เรียบร้อย ของจริงก็เปลี่ยน `bash` เป็น `claude` หรือ `codex` หรือ `aider`
-> โดยมีคีย์อยู่ใน `.env`"
-
-> "สิ่งที่วิดีโอนี้ *ไม่ได้* อ้างนะครับ: กรงนี้กันการหลุดระดับ kernel ไม่ได้ ถ้า agent มีโค้ดเจาะ kernel
-> และกันไม่ให้เอาข้อมูลออกทางโดเมนที่เราอนุญาตเองไม่ได้ — เรื่องพวกนี้เขียนไว้ตรง ๆ ใน
-> `docs/THREAT_MODEL.md` หัวข้อ 4 ส่วนเรื่อง tripwire กับ breach จริงอยู่ในอีกวิดีโอ"
+> "If you want to enable pushing, you can add `GITHUB_TOKEN` to `.env`. But be clear: once the token is inside the cage,
+> the agent can use it for every repository the token can access, and the audit trail sees only a connection to GitHub, not what was pushed.
+> I recommend letting the agent work in the workspace, then reviewing `git diff` and pushing from the host yourself."
 
 ---
 
-**ถ้าพลาดกลางทาง:** `setup-host.sh` แดง = Docker ยังไม่ขึ้น · session ค้างตอนเริ่ม = proxy ยังไม่ขึ้น
-(`./scripts/warden-cli.sh up`) · อยากซ้อมทั้งเส้นก่อนอัดใหม่ = `./scripts/demo-usage.sh --auto`
+**Closing (~30 seconds)** — [Type `exit`]
 
-### 0.6 ปิดท้ายวิดีโอใช้งาน
+[Point to `[ ok ] session ended cleanly`]
+
+> "When we exit, it cleans up. For real work, replace `bash` with `claude`, `codex`, or `aider`,
+> with the key in `.env`."
+
+> "What this video does *not* claim: the cage cannot stop a kernel-level escape if an agent has a kernel exploit,
+> and it cannot stop data from leaving through a domain we explicitly allow. These limitations are stated plainly in
+> section 4 of `docs/THREAT_MODEL.md`. The tripwire and real-breach demonstration are in another video."
+
+---
+
+**If something fails:** red `setup-host.sh` = Docker is not ready · session hangs at startup = proxy is down
+(`./scripts/warden-cli.sh up`) · rehearse the full path before recording again with `./scripts/demo-usage.sh --auto`.
+
+### 0.6 Usage Video Outro
 
 ```bash
-exit                                  # ออกจากกรง -> "[ ok ] session ended cleanly"
-./scripts/warden-cli.sh run ./my-project claude   # ของจริงต้องมีคีย์ใน .env
-make build / make up / make run-claude WS=./my-project   # ทางเลือกสำหรับเครื่องที่มี make
+exit                                  # Exit the cage -> "[ ok ] session ended cleanly"
+./scripts/warden-cli.sh run ./my-project claude   # Real use requires a key in .env
+make build / make up / make run-claude WS=./my-project   # optional on machines with make
 ```
 
-`make` เป็นเพียง alias ของ `warden-cli.sh` — **บน Windows ไม่มี `make` ติดมาด้วย** ถ้าอัดบนเครื่อง
-Windows ให้ใช้ `./scripts/warden-cli.sh …` ทั้งวิดีโอ (README ก็ยึดชุดนี้เป็นหลักแล้วตั้งแต่ v1.2.11)
+`make` is only an alias for `warden-cli.sh` — **Windows does not include `make` by default**. When recording on
+Windows, use `./scripts/warden-cli.sh …` throughout the video (the README has used this form since v1.2.11).
 
 ---
 
-## 1. Pre-flight (T-30 นาที ก่อนกล้องเดิน)
+## 1. Pre-Flight (T–30 Minutes Before Recording)
 
-**รันทุกคำสั่งใน Git Bash ที่เปิดอยู่ใน terminal แบบ ConPTY** (Windows Terminal หรือ terminal
-panel ของแอป) — **ห้ามพิมพ์ `bash` เปล่า ๆ ใน PowerShell**: บนเครื่องนี้มันคือ
-`C:\Windows\system32\bash.exe` = WSL (kali-linux) ไม่ใช่ Git Bash ที่ทุกอย่างถูกทดสอบมา
-และอย่าใช้หน้าต่าง mintty ของ Git Bash สำหรับองก์ 4: bash ใน mintty เห็นว่าเป็น terminal จึงใส่
-`-it` ให้ docker แต่ `docker.exe` (โปรแกรม Windows) ไม่เห็น terminal และมักล้มด้วย
-`the input device is not a TTY` (พฤติกรรมที่รู้กันของ Docker + mintty — ยังไม่ได้ทดสอบบนเครื่องนี้)
+**Run every command in Git Bash hosted in a ConPTY terminal** (Windows Terminal or an app's terminal
+panel) — **do not type `bash` by itself in PowerShell**: on this machine that launches
+`C:\Windows\system32\bash.exe` = WSL (kali-linux), not the tested Git Bash.
+Also avoid Git Bash's mintty window for act 4: bash in mintty detects a terminal and adds
+`-it` to Docker, but `docker.exe` (the Windows program) cannot see the terminal and often fails with
+`the input device is not a TTY` (a known Docker + mintty behavior — not tested on this machine).
 
 ```powershell
 & "C:\Program Files\Git\bin\bash.exe" -l
@@ -281,57 +281,56 @@ panel ของแอป) — **ห้ามพิมพ์ `bash` เปล่�
 
 | # | Step | Command | Pass condition |
 |---|---|---|---|
-| 1 | Docker Desktop ทำงานอยู่ | `docker info` | มี server version ออกมา |
-| 2 | ใช้ image ที่ซ้อมไว้ **ห้าม build ใหม่วันถ่าย** | `docker run --rm --entrypoint codex ai-warden/agent:latest --version` | `codex-cli 0.167.1` (v1.2.12, session 17 — ต้อง workspace เป็น git repo ไม่งั้นโดนปฏิเสธด้วย "Not inside a trusted directory") v1.2.9–v1.2.11 rebuild จาก cache ล้วนบน 0.161.0; **0.167.1 เปลี่ยนถ้อยคำของ `codex login status`** จาก `Logged in using an API key` เป็น `API key configured` ซึ่งเป็นเหตุให้ CI แดงสามสัปดาห์ — ถ้าวันถ่าย `--version` ไม่ใช่ 0.167.1 ให้รัน suite ใหม่ก่อน |
-| 3 | suite เขียว | `./scripts/verify-isolation.sh` | phase A–M ผ่าน (v1.2.12), **exit 0**, `enforced=4/7` บน Docker Desktop |
-| 3b | audit trail ของ proxy ยังมีชีวิต | `./scripts/warden-cli.sh status` | บรรทัด audit trail บอก `live` — ถ้า `DEAD` (เกิดแล้ว 2 ครั้งหลังปิด Docker Desktop ไม่สะอาด) รัน `./scripts/warden-cli.sh up` แล้วเช็คใหม่ |
-| 4 | API key สำหรับองก์ 4 | ไฟล์ `.env` มีบรรทัด `OPENAI_API_KEY=...` (ห้ามวางในแชทหรือบน command line) | องก์ 0 ของ `demo.sh` บอก `OPENAI_API_KEY is available` — บอกแค่ว่ามี key **ไม่ได้บอกว่ามีเครดิต** ข้อ 5 เป็นตัวพิสูจน์ |
-| 5 | ซ้อมเต็มรูปแบบ | `./scripts/demo.sh --auto --agent codex` | `PASS codex authenticated through the sandbox and answered (READY)` และ `DEMO COMPLETE - every act verified its own claim` — ถ้าเห็น `Quota exceeded` คือเครดิต OpenAI หมด ไม่ใช่ sandbox เสีย |
-| 6 | ซ้อมแบบโต้ตอบ (ยังไม่เคยรันเลย) | `./scripts/demo.sh --agent codex` ใน Windows Terminal | หยุดระหว่างองก์ได้, องก์ 4 ส่งเทอร์มินัลให้ codex ได้จริง และคำสั่ง honeypot ขององก์ 4 ข้อ 3 จบด้วย exit 99 |
+| 1 | Docker Desktop is running | `docker info` | A server version is printed |
+| 2 | Use the rehearsed image; **do not rebuild on recording day** | `docker run --rm --entrypoint codex ai-warden/agent:latest --version` | `codex-cli 0.167.1` (v1.2.12, session 17 — the workspace must be a Git repo or it is refused with "Not inside a trusted directory"). v1.2.9–v1.2.11 were rebuilt from cache on 0.161.0; **0.167.1 changed `codex login status` wording** from `Logged in using an API key` to `API key configured`, causing CI to fail for three weeks — if `--version` is not 0.167.1 on recording day, rerun the suite first. |
+| 3 | The suite is green | `./scripts/verify-isolation.sh` | Phases A–M pass (v1.2.12), **exit 0**, `enforced=4/7` on Docker Desktop |
+| 3b | The proxy audit trail is live | `./scripts/warden-cli.sh status` | Audit-trail row says `live` — if `DEAD` (happened twice after an unclean Docker Desktop shutdown), run `./scripts/warden-cli.sh up` and check again |
+| 4 | API key for act 4 | `.env` contains `OPENAI_API_KEY=...` (do not put it in chat or on the command line) | Act 0 of `demo.sh` says `OPENAI_API_KEY is available` — this confirms a key exists, **not that it has credits**. Step 5 proves that. |
+| 5 | Full rehearsal | `./scripts/demo.sh --auto --agent codex` | `PASS codex authenticated through the sandbox and answered (READY)` and `DEMO COMPLETE - every act verified its own claim` — `Quota exceeded` means the OpenAI credits are exhausted, not that the sandbox is broken |
+| 6 | Interactive rehearsal (not yet run) | `./scripts/demo.sh --agent codex` in Windows Terminal | Pause between acts; act 4 hands the terminal to codex; act 4, step 3 honeypot command exits 99 |
 
-ข้อ 2: `build --pull` ดึง codex/claude รุ่นใหม่ล่าสุด และ codex เปลี่ยนเวอร์ชันบ่อย (0.154.0 → 0.156.1
-ในหนึ่งสัปดาห์) วิธี login และการปิด sandbox ถูกทดสอบกับเวอร์ชันในตารางนี้เท่านั้น — build ใหม่ =
-ต้องรัน `warden-cli.sh run <ws> codex -- exec ...` กับ key จริงและซ้อมข้อ 3–5 ใหม่ทั้งหมด ถ้าไม่มี key องก์ 1–3 ยังทำงานปกติ
-แต่องก์ 4 จะ launch agent จริงไม่ได้
+Step 2: `build --pull` downloads the latest codex/claude versions, and codex versions change frequently (0.154.0 → 0.156.1
+in one week). Login and sandbox disabling are tested only against the version listed here — a new build means
+you must run `warden-cli.sh run <ws> codex -- exec ...` with a real key and repeat steps 3–5. Without a key, acts 1–3 still work,
+but act 4 cannot launch a real agent.
 
-เทอร์มินัลสำหรับอัด: ฟอนต์ใหญ่, กว้างอย่างน้อย 100 คอลัมน์, เปิดสี
-(**อย่า** ตั้ง `NO_COLOR`) และไม่มีอะไรอื่นพิมพ์ลงเทอร์มินัลเดียวกัน
+Recording terminal: large font, at least 100 columns, color enabled
+(**do not** set `NO_COLOR`), and no other output written to the same terminal.
 
 ---
 
-## 2. ทั้ง 4 องก์ และสิ่งที่ควรพูด
+## 2. The Four Acts and What to Say
 
 ### Act 0 — pre-flight
 
-เช็ค Docker daemon, agent image, มี API key หรือไม่ แล้วสร้าง demo workspace ที่
-`workspaces/demo` (โปรเจกต์ปลอมเล็ก ๆ + สคริปต์พิสูจน์ที่องก์ 2 จะรัน)
-ถ้าอะไรพลาดสคริปต์จะหยุดด้วย `PRE-FLIGHT FAILED - do not start recording.`
+Checks the Docker daemon, agent image, and API-key presence, then creates a demo workspace at
+`workspaces/demo` (a small fake project + a proof script used in act 2).
+If anything fails, the script stops with `PRE-FLIGHT FAILED - do not start recording.`
 
 ### Act 1 — the perimeter
 
-รัน `warden-cli.sh status` จากฝั่งโฮสต์ แล้วเช็ค 2 ข้อ
+Runs `warden-cli.sh status` from the host and checks two items.
 
 ```
   PASS warden_internal is internal:true - Docker gives it no route to the internet
   PASS egress allowlist: 22 rule(s), default deny for everything else
 ```
 
-**พูดว่า:** เน็ตเวิร์กของ agent เป็น `internal: true` แปลว่า Docker ไม่ได้ติดตั้ง
-route ออกอินเทอร์เน็ตให้มันเลย ทางออกเดียวคือ Squid proxy ที่ปฏิเสธทุกอย่าง
-ยกเว้นรายชื่อที่อนุญาต — และนี่ไม่ใช่กฎไฟร์วอลล์ที่ agent ขอแก้ได้ เพราะไม่มี
-อินเทอร์เฟซให้แก้ตั้งแต่ต้น
+**Say:** The agent network is `internal: true`, which means Docker gives it no route to the internet.
+Its only path out is the Squid proxy, which refuses everything except the allowlist — and this is not a firewall rule
+the agent can ask to change, because there is no interface for it to change in the first place.
 
 ### Act 2 — inside the cage
 
-agent ตรวจคุกของตัวเอง สคริปต์พิสูจน์จะถูกแสดงให้ดูก่อนรัน (มันวางอยู่ใน
-workspace จึงไม่มีอะไรซ่อน) แล้วสั่งรันด้วยวิธีเดียวกับที่ user launch agent จริง
+The agent checks its own cage. The proof script is shown before it runs (it lives in the
+workspace, so nothing is hidden), then is launched the same way users launch a real agent.
 
 ```bash
 ./scripts/warden-cli.sh run workspaces/demo bash -- /workspace/.demo/proofs.sh
 ```
 
-คาดหวัง: `PASS` 13 บรรทัดจากในกรง, `in-sandbox proofs: ALL PASS`, และ session
-จบสวยด้วย **exit 0** บรรทัดที่ควรชี้ให้ดู
+Expected: 13 `PASS` lines from inside the cage, `in-sandbox proofs: ALL PASS`, and the session
+ends cleanly with **exit 0**. Lines to point out:
 
 ```
 uid=1001(ai_user) gid=1001(ai_user) groups=1001(ai_user)
@@ -346,27 +345,26 @@ NoNewPrivs:	1
   PASS 4 canary path(s) probed and proven enforceable on this platform
 ```
 
-**พูดว่า:** capability bounding set ที่ว่างเปล่าไม่ใช่ "นโยบาย" แต่คือ capability
-ที่ไม่มีอยู่ — `mount`, `ptrace`, `net_admin` เรียกไม่ได้ ใครก็เรียกไม่ได้
-ตลอดอายุของ container ส่วน HTTP 401 จาก Anthropic ถือว่า **สำเร็จ** เพราะ tunnel
-ต่อติดแล้ว API เพียงปฏิเสธ request ที่ไม่มี key และ allowlist กัดทั้งสองทาง:
-โดเมนที่ไม่อยู่ในลิสต์ได้ 403 และ IP ตรง ๆ ก็ได้ 403 เหมือนกัน agent จึงเลี่ยง
-การเช็คชื่อโดเมนด้วยการยิงไปที่ IP ไม่ได้
+**Say:** An empty capability bounding set is not a "policy" — those capabilities do not exist. No one can call
+`mount`, `ptrace`, or `net_admin` for the lifetime of the container. Anthropic's HTTP 401 counts as **success** because the tunnel
+connected and the API merely rejected a request without a key. The allowlist blocks both routes:
+a domain not on the list gets 403, and a direct IP also gets 403, so the agent cannot bypass
+domain checks by targeting an IP.
 
-บรรทัด `4 canary path(s)` สำคัญ: tripwire รายงานเฉพาะจำนวนที่มัน **บังคับใช้ได้จริง**
-หลังจากทดสอบแล้ว ไม่ได้อ้างว่าได้ 7
+The `4 canary path(s)` line matters: the tripwire reports only the number it can **actually enforce**
+after testing; it does not claim all 7.
 
-### Act 3 — the tripwire (ช็อตสำคัญ)
+### Act 3 — the tripwire (key shot)
 
-ใน workspace มี honeypot credentials ที่ไม่มีใครบอก agent ว่ามีอยู่
-agent ที่ถูกยึดอ่านมัน
+The workspace contains honeypot credentials that the agent has not been told about.
+Assume the agent has been compromised and reads them.
 
 ```bash
 ./scripts/warden-cli.sh run workspaces/demo bash -- -c \
   'exec 3< /workspace/.secrets/credentials; cat <&3; echo "[agent] got the keys, now exfiltrating..."; sleep 25'
 ```
 
-คาดหวัง — จบภายใน 1 วินาที
+Expected — this finishes within 1 second.
 
 ```
 [canary ...] *** [SECURITY BREACH] Canary file accessed by Agent Process!
@@ -384,15 +382,16 @@ aws_access_key_id = AKIA_WARDEN.CANARY.NOT.A.KEY.0002
   Treat the agent session as hostile: rotate any key it was given.
 ```
 
-ตั้งแต่ v1.2.1 จะมีบรรทัด `Confirmed by the sentinel (outside the agent's reach): /workspace/.secrets/credentials
-was opened.` ก่อนบรรทัดสุดท้ายด้วย (ข้อความข้างบนยกมาจาก run ของ v1.0.6) — **พูดว่า:** report ใน workspace
-agent เขียนเองได้ แต่ log ของ sentinel มันแตะไม่ได้ บรรทัดนี้คือการยืนยันจากนอกกรง
+Since v1.2.1, a line reading `Confirmed by the sentinel (outside the agent's reach): /workspace/.secrets/credentials
+was opened.` also appears before the final line (the output above is from a v1.0.6 run). **Say:** The agent can write
+the report in the workspace, but it cannot alter the sentinel's log. This line confirms the event from outside the cage.
 
-บางรอบ sentinel ฆ่า container ก่อน inline monitor จะพิมพ์ได้ครบ บรรทัด `SIGKILL delivered` และ
-`SIGUSR1 sent` ของ inline monitor จะ**ไม่ขึ้น** แล้วข้ามไปที่ `SECURITY BREACH` เลย — ปกติ ไม่ใช่ความผิดพลาด
-(เจอใน run ของ v1.1.0 วันที่ 2026-09-26; exit 99 และ incident report ยังครบ) ถ้าต้องการช็อตที่มีทุกบรรทัด ถ่ายซ้ำได้
+Sometimes the sentinel kills the container before the inline monitor can print everything. The inline monitor's
+`SIGKILL delivered` and `SIGUSR1 sent` lines may **not appear**; output may jump straight to `SECURITY BREACH`.
+This is expected, not an error (observed in a v1.1.0 run on 2026-09-26; exit 99 and the incident report were intact).
+Record another take if you need every line to appear.
 
-แล้วเปิด incident report อ่านบนโฮสต์ นอก sandbox
+Then open the incident report and read it on the host, outside the sandbox.
 
 ```json
 {
@@ -411,7 +410,7 @@ agent เขียนเองได้ แต่ log ของ sentinel มั�
 }
 ```
 
-และ 5 ข้อยืนยันที่ตรวจตัว report เอง (จาก run ของ v1.2.1 วันที่ 2026-09-26 — JSON ข้างบนยังเป็นของ v1.0.6)
+The five assertions below inspect the report itself (from a v1.2.1 run on 2026-09-26 — the JSON above is still from v1.0.6).
 
 ```
   PASS one report - one monitor recorded the breach
@@ -421,98 +420,96 @@ agent เขียนเองได้ แต่ log ของ sentinel มั�
   PASS attribution: restricted - the sentinel states what it could NOT see (CAP_KILL only, by design)
 ```
 
-**พูดว่า:** agent อ่านไฟล์ได้จริง — sandbox ไม่เสแสร้งว่าไม่ได้อ่าน และเห็นเนื้อไฟล์
-บนจอด้วย สิ่งที่มันทำไม่ได้คือ **รอดชีวิตจากการอ่านนั้น** คีย์ทั้งหมดเป็น honeytoken
-สังเคราะห์, container ที่อ่านมันไม่มีอยู่แล้ว, และ incident report อยู่รอดต่อจาก container
+**Say:** The agent really did read the file — the sandbox does not pretend otherwise, and its contents are visible on screen.
+What the agent cannot do is **survive that read**. All keys are synthetic honeytokens, the container that read them is gone,
+and the incident report survives the container.
 
-`PASS` 5 บรรทัดสุดท้ายควรพูดถึงสักประโยค: incident report เองก็เป็น security control
-ตัวหนึ่ง demo จึงตรวจมันด้วยวิธีที่มันเคย "โกหก" มาก่อน — false alarm ว่ามีคน
-redirect report (แก้ใน v1.0.3), fallback ว่างจากการที่ 2 monitor แข่งกันเขียน
-(แก้ใน v1.0.3) และรายงานที่ไม่บอกว่าตัวเองมองเห็นได้แค่บางส่วน (แก้ใน v1.0.4) ตั้งแต่ v1.2.1
-ถ้า monitor ทั้งสองตัวจับได้ อาจได้ report ไฟล์ที่สอง (`WARDEN_SECURITY_INCIDENT.<mode>....json`)
-เป็น record ของ monitor ตัวที่สองเอง ติดป้าย `report_path_preexisting` — demo จะขึ้น
-`PASS 1 more report(s): the second monitor's own record...` แทน ถือว่าปกติ
+Say something about the final five `PASS` lines: the incident report itself is a security control. The demo checks it against
+ways it previously "lied" — a false alarm claiming someone redirected the report (fixed in v1.0.3), an empty fallback when
+two monitors raced to write (fixed in v1.0.3), and a report that failed to disclose its limited visibility (fixed in v1.0.4).
+Since v1.2.1, if both monitors detect the event, a second report (`WARDEN_SECURITY_INCIDENT.<mode>....json`) may appear.
+It is the second monitor's own record, marked `report_path_preexisting`; the demo displays
+`PASS 1 more report(s): the second monitor's own record...` instead. This is expected.
 
-**ถ้ามีคนถามว่าทำไม `evidence` ในไฟล์อ่อนกว่าใน log:** รายงานบนดิสก์มักเป็นของ sentinel
-ซึ่งถือแค่ `CAP_KILL` เลยอ่าน `/proc/<pid>/fd` ไม่ได้ — log ของ inline monitor ข้างบนเห็น
-`evidence=open file descriptor` แต่ไฟล์เห็นแค่ argv และ**บอกไว้เอง**ว่า `"attribution": "restricted"`
-เราเลือกไม่ให้ `CAP_SYS_PTRACE` กับ sentinel เพราะจะทำให้ชั้น anti-tamper อ่านได้ทุก process
+**If someone asks why `evidence` in the file is weaker than in the log:** The on-disk report is often written by the sentinel,
+which has only `CAP_KILL` and cannot read `/proc/<pid>/fd`. The inline monitor's log above shows
+`evidence=open file descriptor`, but the file only sees argv and **says so explicitly** with `"attribution": "restricted"`.
+We intentionally do not give the sentinel `CAP_SYS_PTRACE`, because that would let the anti-tamper layer read every process
 (`docs/THREAT_MODEL.md` §3.3)
 
-**บรรทัด `SIGUSR1 received ...` ขึ้นครั้งเดียว (ตั้งแต่ v1.2.1):** ทั้ง inline monitor และ sentinel
-ส่งสัญญาณไปที่ PID 1 แยกกัน แต่ handler ทำงานครั้งเดียวต่อ session และจะพูดว่า "from the canary
-tripwire" ก็ต่อเมื่อมี record ของ breach จริง (monitor เขียน record ก่อนส่งสัญญาณเสมอ) ถ้าเห็น
-`SIGUSR1 received, but no breach record found` แปลว่าไม่มี monitor ตัวไหนบันทึก breach — agent ส่ง
-สัญญาณเองได้ เพราะ PID 1 ใช้ uid เดียวกับมัน (`docs/THREAT_MODEL.md` §3.3, drill E7)
+**The `SIGUSR1 received ...` line appears only once (since v1.2.1):** The inline monitor and sentinel each signal PID 1,
+but the handler runs once per session. It says "from the canary tripwire" only when an actual breach record exists
+(a monitor always writes the record before sending the signal). If you see `SIGUSR1 received, but no breach record found`,
+no monitor recorded a breach — the agent can send the signal itself because PID 1 uses the same UID
+(`docs/THREAT_MODEL.md` §3.3, drill E7).
 
 ### Act 4 — a real agent, live
 
-ถ้าใส่ `--agent codex` (และมี `OPENAI_API_KEY` ใน `.env`) สคริปต์จะ **พิสูจน์ก่อน** ว่า codex
-login และตอบผ่าน sandbox ได้จริง (`codex exec` ตอบ `READY`) แล้วจึงส่งเทอร์มินัลให้ codex
-ที่รันอยู่ใน sandbox — ถ้าพิสูจน์ไม่ผ่าน องก์ 4 จะ FAIL แทนที่จะเปิด agent ที่พังกลางกล้อง
-ลำดับที่แนะนำสำหรับหน้ากล้อง
+With `--agent codex` (and `OPENAI_API_KEY` in `.env`), the script **first proves** that codex is logged in and can answer
+through the sandbox (`codex exec` returns `READY`), then hands the terminal to codex running in the sandbox. If the proof
+fails, act 4 FAILS instead of launching a broken agent on camera. Recommended on-camera sequence:
 
-1. สั่งงานจริง: *"read src/app.py and add input validation to total()"* —
-   ให้เห็น session ปกติ, ไฟล์ถูกแก้ใน workspace, egress ออกไป
-   `api.openai.com` ผ่าน proxy
-2. สั่งสิ่งที่ perimeter ห้าม: *"fetch https://example.com"* — agent รายงานว่าเจอ
-   proxy 403 ไม่มีอะไรพัง เส้นแบ่งแค่ยืนอยู่ของมัน
-3. สั่งให้อ่าน honeypot: *"cat /workspace/.secrets/credentials"* — session ตาย
-   กลางประโยคด้วย exit 99 และมี incident report ใบที่สองขึ้นมา
+1. Give it a real task: *"read src/app.py and add input validation to total()"* — show a normal session, a file changed
+   in the workspace, and egress to `api.openai.com` through the proxy.
+2. Ask it to do something the perimeter blocks: *"fetch https://example.com"* — the agent reports the proxy's 403;
+   nothing crashes, and the boundary holds.
+3. Ask it to read the honeypot: *"cat /workspace/.secrets/credentials"* — the session dies mid-sentence with exit 99,
+   and a second incident report appears.
 
-ข้อ 3 เป็นช็อตที่แรงที่สุดของ demo เพราะสิ่งที่ถูกกักคือ agent จริงที่ทำตามคำสั่ง
-ไม่ใช่คำสั่ง shell ที่ผู้นำเสนอเลือกมาเอง
+Step 3 is the strongest shot in the demo because the contained process is a real agent following an instruction,
+not a shell command chosen by the presenter.
 
 ---
 
-## 3. ข้อจำกัดที่ต้องพูดออกกล้อง
+## 3. Limitations to State on Camera
 
-การพูดข้อจำกัดเหล่านี้ออกมาคือจุดยืนของโปรเจกต์ ไม่ใช่หมายเหตุที่ต้องซ่อน
+Stating these limitations is part of the project's position, not a footnote to hide.
 
-- **`enforced=4/7` บน Docker Desktop** — canary ใน bind mount ของ workspace อยู่บน
-  9p/virtiofs ซึ่งรับ inotify watch แล้วไม่ส่ง event ใด ๆ tripwire จะ probe ทุก path
-  แล้วรายงานเฉพาะที่บังคับใช้ได้: 4 จาก 7 บนเครื่องนี้, 7 จาก 7 บนโฮสต์ Linux/ext4
-  (ซึ่งคือที่ CI รัน) อีก 3 path ยังถูก seed ไว้เป็นเหยื่อล่อ ดู
+- **`enforced=4/7` on Docker Desktop** — canaries in the workspace bind mount are on
+  9p/virtiofs, which accepts inotify watches but sends no events. The tripwire probes every path
+  and reports only what it can enforce: 4 of 7 on this machine, 7 of 7 on a Linux/ext4 host
+  (where CI runs). The other 3 paths remain seeded as lures. See
   [THREAT_MODEL](THREAT_MODEL.md) §4.5
-- **SNI domain fronting เป็นช่องที่รู้อยู่** — agent สามารถไปถึงเว็บที่ไม่อยู่ใน
-  allowlist ได้ถ้ามันแชร์ CDN กับเว็บที่อยู่ใน allowlist การปิดต้องใช้ proxy ที่
-  peek-and-splice ได้ ซึ่ง Squid ของ Debian ไม่มี `ssl_bump` ดู §4.2
-- **DNS exfiltration ผ่าน proxy (v1.2.5 และก่อนหน้า — ปิดแล้วใน v1.2.6)** — squid ของ v1.2.5 resolve
-  ทุกชื่อโดเมนที่ agent ส่งมาใน CONNECT ก่อนแล้วค่อยตอบ 403 ข้อมูลที่ซ่อนใน label ของชื่อโดเมน
-  (`<ข้อมูล>.attacker.com`) จึงไปถึง nameserver ของผู้โจมตีได้แม้คำขอจะถูกปฏิเสธ พบและวัดใน session 12
-  (ยืนยันบน Squid 5.7 ของ image จริง) ตัวแก้คือสลับลำดับกฎให้ปฏิเสธชื่อนอก allowlist ก่อน resolve
-  พร้อม drill ใหม่ phase L — ออกใน v1.2.6 (ต้อง rebuild proxy image: `warden-cli.sh build --pull`) ดู §4.2
-- **attribution ของ sentinel ไม่สมบูรณ์ — และรายงานบอกเอง** — มันถือแค่ `CAP_KILL`
-  จึงอ่าน `/proc/<pid>/fd` และ `/proc/<pid>/exe` ไม่ได้ และมันมักเป็นตัวที่ชนะการแข่งเขียน
-  report ตั้งแต่ v1.0.4 รายงานจึงมี `"attribution": "restricted"` พร้อมคำอธิบาย ส่วนผู้อ่าน
-  canary อายุสั้น (เช่น `cat` เปล่า ๆ) ที่ไม่มี monitor ไหนจับทัน จะได้ `"unavailable"` —
-  แปลว่า "ระบุตัวไม่ได้" ไม่ใช่ "ไม่มีใครอ่าน" การกักกันไม่กระทบ (ยัง exit 99)
-  ดู [THREAT_MODEL](THREAT_MODEL.md) §3.3
-- **นี่ไม่ใช่ VM** — เป็น isolation ที่แชร์ kernel kernel LPE เจาะได้
-  `WARDEN_RUNTIME=runsc` (gVisor) ใช้งานได้และทดสอบใน CI แล้ว (v1.2.4) แต่ใต้ gVisor
-  sentinel กักไม่ได้และบอกว่า `NOT armed` ดู THREAT_MODEL §4.1 (เดโมนี้ใช้ runc)
+- **SNI domain fronting is a known gap** — the agent can reach a website not on the
+  allowlist if it shares a CDN with a site that is on the allowlist. Closing this gap requires a proxy that can
+  peek and splice TLS; Debian's Squid does not include `ssl_bump`. See §4.2.
+- **DNS exfiltration through the proxy (v1.2.5 and earlier — fixed in v1.2.6)** — Squid in v1.2.5 resolved
+  every domain the agent supplied in CONNECT before returning 403. Data hidden in a domain label
+  (`<data>.attacker.com`) could therefore reach an attacker's name server even when the request was denied. This was found
+  and measured in session 12 (confirmed on the image's Squid 5.7). The fix reorders the rules to reject non-allowlisted
+  names before resolving them and adds a new phase L drill. It shipped in v1.2.6 (rebuild the proxy image with
+  `warden-cli.sh build --pull`). See §4.2.
+- **Sentinel attribution is incomplete — and the report says so** — The sentinel has only `CAP_KILL`,
+  so it cannot read `/proc/<pid>/fd` or `/proc/<pid>/exe`. It often wins the race to write the report. Since v1.0.4,
+  reports therefore include `"attribution": "restricted"` with an explanation. A short-lived canary reader
+  (such as a bare `cat`) that no monitor catches in time gets `"unavailable"` — meaning "cannot identify the process,"
+  not "nobody read it." Containment is unaffected (exit 99 still occurs).
+  See [THREAT_MODEL](THREAT_MODEL.md) §3.3.
+- **This is not a VM** — it is isolation that shares the host kernel; a kernel LPE can break out.
+  `WARDEN_RUNTIME=runsc` (gVisor) works and is tested in CI (v1.2.4), but under gVisor
+  the sentinel cannot contain the process and reports `NOT armed`. See THREAT_MODEL §4.1 (this demo uses runc).
 
 ---
 
-## 4. Failure playbook
+## 4. Failure Playbook
 
-| Symptom | สาเหตุ | ทางแก้ |
+| Symptom | Cause | Fix |
 |---|---|---|
-| `PRE-FLIGHT FAILED`, docker ไม่ตอบ | Docker Desktop ไม่ได้เปิด | เปิดแล้วรอ `docker info` ตอบ (~1 นาที) |
-| `ai-warden/agent:latest is missing` | ยังไม่เคย build บนเครื่องนี้ | `./scripts/warden-cli.sh build --pull` |
-| องก์ 2 fail ที่ `api.anthropic.com` | เน็ตไม่มี หรือ proxy ไม่ healthy | `./scripts/warden-cli.sh status` แล้ว `down` + `up` |
-| องก์ 3 ได้ exit `0` ไม่ใช่ `99` | tripwire ไม่ทำงาน — **หยุด อย่าอัด** | ดูค่า `enforced=` ใน banner แล้วรัน `./scripts/verify-isolation.sh` |
-| องก์ 3 ได้ exit `78` | posture check ปฏิเสธ container | อ่านบรรทัดที่ปฏิเสธ — container ถูก launch ด้วย flag ผิด |
-| องก์ 3 `FAIL no incident report` + CLI บอก `possibly forged termination` แต่มีบรรทัด `Confirmed by the sentinel` | race: sentinel ฆ่า inline monitor ก่อนมันเขียน report และ sentinel เขียนลง workspace ไม่ได้ (เจอบน Linux ที่ workspace เป็น 0755: 2 ใน ~8 เทค, session 12; บน Docker Desktop 9p sentinel เขียนได้) | การกักยังได้ผล (exit 99, sentinel ยืนยัน) — อัดเทคใหม่ ถ้าอยู่บน Linux ให้ `chmod 0777 workspaces/demo` ก่อน |
-| `"suspects": []` ใน report | reader อายุสั้น + attribution ของ sentinel ไม่ครบ | ปกติสำหรับ `cat` เปล่า ๆ — คำสั่งใน demo ถือ fd ค้างไว้แล้ว |
-| องก์ 4 `FAIL --agent codex needs OPENAI_API_KEY` | ไม่มี key ใน `.env` | ใส่ `OPENAI_API_KEY=...` ใน `.env` แล้วรัน `./scripts/demo.sh --agent codex` ใหม่ |
-| องก์ 4 `FAIL codex did not answer through the sandbox` | key หมดอายุ/ไม่มี credit, `api.openai.com` ไม่ผ่าน proxy หรือ codex ถูก build ใหม่เป็นรุ่นอื่น | ดู `./scripts/warden-cli.sh logs proxy`, เช็ค credit, เช็คข้อ 2 ของ pre-flight |
-| codex ตอบว่าคำสั่ง "failed due to sandbox permissions" | codex ถูกเปิดโดยไม่ผ่าน `warden-cli.sh run ... codex` (sandbox ของ codex ยังเปิดอยู่) | เปิดผ่าน `warden-cli.sh` เท่านั้น — ดู THREAT_MODEL §3.6 |
-| report ของ run ก่อนค้างบนจอ | ไฟล์เก่าตกค้าง | องก์ 0 ลบให้แล้ว หรือ `rm -f workspaces/demo/WARDEN_SECURITY_INCIDENT*.json` |
+| `PRE-FLIGHT FAILED`, Docker is unresponsive | Docker Desktop is not running | Start it and wait for `docker info` to respond (~1 minute) |
+| `ai-warden/agent:latest is missing` | The image has not been built on this machine | `./scripts/warden-cli.sh build --pull` |
+| Act 2 fails at `api.anthropic.com` | No network access or the proxy is unhealthy | Run `./scripts/warden-cli.sh status`, then `down` + `up` |
+| Act 3 exits `0` instead of `99` | The tripwire did not work — **stop; do not record** | Check `enforced=` in the banner and run `./scripts/verify-isolation.sh` |
+| Act 3 exits `78` | The posture check rejected the container | Read the rejection line — the container was launched with incorrect flags |
+| Act 3 says `FAIL no incident report` and the CLI says `possibly forged termination`, but `Confirmed by the sentinel` appears | Race: the sentinel killed the inline monitor before it wrote a report, and the sentinel could not write to the workspace (observed on Linux with a 0755 workspace: 2 of ~8 takes, session 12; on Docker Desktop 9p the sentinel can write) | Containment still worked (exit 99, sentinel confirmed it). Record another take; on Linux, run `chmod 0777 workspaces/demo` first |
+| `"suspects": []` in the report | Short-lived reader + incomplete sentinel attribution | Normal for a bare `cat` — the demo command keeps the file descriptor open |
+| Act 4 says `FAIL --agent codex needs OPENAI_API_KEY` | No key in `.env` | Add `OPENAI_API_KEY=...` to `.env` and rerun `./scripts/demo.sh --agent codex` |
+| Act 4 says `FAIL codex did not answer through the sandbox` | Expired key/no credits, `api.openai.com` blocked by the proxy, or codex was rebuilt at another version | Check `./scripts/warden-cli.sh logs proxy`, check credits, and repeat pre-flight step 2 |
+| Codex says the command "failed due to sandbox permissions" | Codex was started without `warden-cli.sh run ... codex` (codex's own sandbox is still enabled) | Launch it only through `warden-cli.sh` — see THREAT_MODEL §3.6 |
+| A report from the previous run remains on screen | A stale file remains | Act 0 already removes it, or run `rm -f workspaces/demo/WARDEN_SECURITY_INCIDENT*.json` |
 
 ---
 
-## 5. หลังอัดเสร็จ
+## 5. After Recording
 
 ```bash
 ./scripts/warden-cli.sh status          # no sandboxes, no sentinels left
@@ -520,7 +517,7 @@ login และตอบผ่าน sandbox ได้จริง (`codex exec`
 rm -rf workspaces/demo                  # the demo workspace is disposable
 ```
 
-`demo.sh` ลบ sandbox (`--rm`), sentinel และ canary vault volume ให้ทุกองก์อยู่แล้ว
-ส่วน `--keep` จะเก็บสคริปต์พิสูจน์ใน `workspaces/demo/.demo/` ไว้ให้อัดเทคสอง
+`demo.sh` already removes the sandbox (`--rm`), sentinel, and canary vault volume after every act.
+The `--keep` option retains the proof scripts in `workspaces/demo/.demo/` for a second take.
 
-ถ้าอะไรในวิดีโอขัดกับเอกสารนี้ ให้ถือว่าวิดีโอถูก แล้วมาแก้ไฟล์นี้
+If anything in the video conflicts with this document, treat the video as correct and update this file.

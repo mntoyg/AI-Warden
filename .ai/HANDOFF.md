@@ -46,7 +46,16 @@
 
 Pick the top unchecked item unless the user asks for something else. Each has a
 reason; if the reason no longer holds, delete the item instead of doing it.
-`.ai/ROADMAP.md` (Thai, session 12) gives the phase view; this list wins where they differ.
+`.ai/ROADMAP.md` (English translation of session 12) gives the phase view; this list wins where they differ.
+
+**Owner-directed task (2026-12-08):** CI fix + targeted shell refactor is on `ci-alarm` at
+`e798b4b`; [PR run 48033102389](https://github.com/mntoyg/AI-Warden/actions/runs/48033102389)
+passed all five jobs (static, CVE, ext4, gVisor, Kata). It fixes ShellCheck SC2337 on 75
+`grep -q` pipeline callsites and replaces the gVisor `dmesg` probe with a running-container
+runtime assertion matching phase F. PR #12 remains open; `main` is still on the old revision
+until the owner decides whether to merge. Local Bash/Docker are blocked by this host sandbox.
+The detailed state and next owner decision are in [`TASK.md`](../TASK.md). The earlier Codex
+workflow proposal remains in [`ARCHITECTURE.md`](../ARCHITECTURE.md).
 
 0. **The CI alarm is built - watch it ring for real.** Session 18 built the `alarm` job and
    `scripts/ci-status.sh` (see the Status row). What is still unproven: (a) a real `schedule` event - read
@@ -725,7 +734,7 @@ would I know if this silently did nothing?" — then run that.
   Lesson: a session is not over at `git push` - it is over when CI on the LAST push
   is green; this one would have ended on a red main before the Monday cron
   (`0 6 * * 1` = 13:00 Thai time on demo day).
-- **Cont. 2 (user asked about training their own model):** user chose option (ก):
+- **Cont. 2 (user asked about training their own model):** user chose option (a):
   train in Colab, agent in AI Warden uses it. Checked the box first (RTX 3050 4 GB,
   aider 0.86.2 in the image, NO_PROXY contents), asked 4 decisions (answers in
   "Decided"), then built the notebook side in a new PRIVATE repo and wrote
