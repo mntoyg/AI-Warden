@@ -33,6 +33,11 @@
 # =============================================================================
 set -uo pipefail
 
+# Drain piped input fully so pipefail does not mistake grep's early match for SIGPIPE.
+grep_quiet() {
+    command grep "$@" >/dev/null
+}
+
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 readonly SCRIPT_DIR
 PROJECT_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
@@ -304,7 +309,7 @@ act_perimeter() {
 
     if docker network inspect warden_internal \
         --format '{{if .Internal}}internal{{else}}routable{{end}}' 2>/dev/null \
-        | grep -q internal; then
+        | grep_quiet internal; then
         good "warden_internal is internal:true - Docker gives it no route to the internet"
     else
         bad "warden_internal is routable - the whole egress story is void"
@@ -486,7 +491,7 @@ act_handover() {
     esac
     case "$HANDOVER_AGENT" in
         codex|claude)
-            if printf '%s\n' "$probe_out" | grep -qE '^[[:space:]]*READY[[:space:]]*$'; then
+            if printf '%s\n' "$probe_out" | grep_quiet -E '^[[:space:]]*READY[[:space:]]*$'; then
                 good "${HANDOVER_AGENT} authenticated through the sandbox and answered (READY)"
             else
                 bad "${HANDOVER_AGENT} did not answer through the sandbox - the live hand-over would fail on camera"

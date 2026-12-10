@@ -1,73 +1,68 @@
 # Design — local self-trained model for aider (implemented v1.1.0, 2026-09-26)
 
-> **สถานะ 2026-09-26 (session 10): GPU (M7) เปิดแล้วใน v1.2.0** — `WARDEN_MODEL_GPU=1` ใช้
-> `server-cuda-b10991` (`sha256:d4bdfe78…`) + `--gpus all` เฉพาะ model container; ต้องเห็น
-> `offloaded N/N layers to GPU` ใน log (`-lv 4`) ไม่งั้นปฏิเสธ เพราะ image CUDA ที่ไม่เห็น GPU ขึ้น healthy
-> แล้วรัน CPU เงียบ ๆ (phase J) วัดด้วย Qwen2.5-Coder-1.5B-Instruct `q8_0` ทางการ (untuned, 1.89 GB) ที่ ctx
-> 8192: CPU gen 11–14 tok/s, prompt 41–83 tok/s, RAM สูงสุด 2.29 GB → **`WARDEN_MODEL_MEMORY=4g` พอ**
-> (ตอบคำถามใน HANDOFF ที่ให้วัด); GPU gen 54–71 tok/s, prompt 3060 tok/s, VRAM 1.95/4 GB → 1.5B q8_0 +
-> 8k ctx **พอดี RTX 3050 4 GB** (ประมาณการใน §3 ถูก) ยังเหลือ: โมเดลที่เทรนจริงจาก Colab
+> **Status 2026-09-26 (session 10): GPU (M7) enabled in v1.2.0** — `WARDEN_MODEL_GPU=1` uses
+> `server-cuda-b10991` (`sha256:d4bdfe78…`) + `--gpus all` for the model container only; require
+> The log must show `offloaded N/N layers to GPU` (`-lv 4`), otherwise startup is refused. A CUDA image can report healthy without a GPU and silently run on CPU (phase J). Measurements with the official, untuned Qwen2.5-Coder-1.5B-Instruct `q8_0` (1.89 GB) at ctx 8192: CPU generation 11–14 tok/s, prompt 41–83 tok/s, peak RAM 2.29 GB → **`WARDEN_MODEL_MEMORY=4g` is sufficient** (answering the HANDOFF measurement request); GPU generation 54–71 tok/s, prompt 3060 tok/s, VRAM 1.95/4 GB → 1.5B q8_0 + 8k ctx **fits an RTX 3050 4 GB** (the §3 estimate was correct). Remaining: a model actually trained on Colab.
 
-> **สถานะ 2026-09-26 (session 9): ฝั่ง AI Warden สร้างแล้ว** — `WARDEN_MODEL_MANIFEST=... warden-cli.sh
-> run <ws> aider-local`, entrypoint `WARDEN_EGRESS=none`, drills = phase I (12 ข้อ, โมเดลสาธารณะ
-> `stories260K.gguf`) ต่างจากแบบข้างล่าง: (1) **offline ล้วน** — agent ไม่อยู่บน `warden_internal`;
-> (2) network เป็น **ของแต่ละ session** (`<container>-net`, internal) ไม่ใช่ `warden_model` ตัวเดียว
-> เพื่อให้ session ไม่เห็นโมเดลของกันและกัน; (3) alias = `warden-local`; (4) **CPU เท่านั้น** (M7/GPU
-> ยังไม่ได้พิสูจน์ จึงยังไม่เปิด); (5) เพิ่ม guard: manifest ต้องอยู่นอก workspace (agent แก้ทั้งโมเดล
-> และ hash ได้ถ้าอยู่ข้างใน) ส่วนที่ยังเป็นของผู้ใช้: เทรนจริงบน Colab T4 แล้ววาง GGUF + manifest ไว้นอก workspace
+> **Status 2026-09-26 (session 9): the AI Warden side is implemented** — `WARDEN_MODEL_MANIFEST=... warden-cli.sh
+> run <ws> aider-local`, entrypoint `WARDEN_EGRESS=none`, drills in phase I (12 checks, public model
+> `stories260K.gguf`). Differences from the design below: (1) **fully offline** — the agent is not on `warden_internal`;
+> (2) each session gets its **own network** (`<container>-net`, internal), rather than sharing one `warden_model`
+> network, so sessions cannot see one another's model; (3) alias = `warden-local`; (4) **CPU only** (M7/GPU
+> had not been proven, so it was not enabled); (5) a guard requires the manifest to be outside the workspace (otherwise the agent can change both the model
+> and its hash). Remaining owner task: train on Colab T4 and put the GGUF + manifest outside the workspace.
 
-> **สถานะ:** ออกแบบเท่านั้น (2026-09-16, session 7) — **ห้ามเขียนโค้ดฝั่ง AI Warden ก่อนถ่ายเดโม
-> 2026-09-21** และห้ามแตะ `ai-warden/agent:latest` ของเดโม ทุกข้อด้านล่างที่ไม่ได้ติดป้าย
-> **verified** ยังเป็นสมมติฐานที่ต้องรันพิสูจน์
+> **Status:** Design only (2026-09-16, session 7) — **do not write AI Warden code before recording the demo
+> 2026-09-21** and do not touch the demo's `ai-warden/agent:latest`. Every item below not marked
+> **verified** is still an assumption that must be proven by running it.
 >
-> **อัปเดต 2026-09-16 (ภายหลัง):** ผู้ใช้อยากเทรนผ่าน **OpenAI fine-tuning API** ด้วย credit ที่มี
-> แทน Colab แต่เอกสารทางการของ OpenAI ระบุว่า platform นี้ "no longer accessible to new users"
-> และบัญชีนี้มี 0 fine-tuning job — **รอผู้ใช้ตัดสินใจ** (ดู HANDOFF Next steps #2) แบบใน
-> เอกสารนี้ยังเป็นทางเลือกสำรองที่สร้างและ smoke-test ฝั่ง notebook ไว้แล้ว
+> **Update 2026-09-16 (later):** The owner wanted to train through the **OpenAI fine-tuning API** using available credits
+> instead of Colab, but OpenAI's official documentation said the platform was "no longer accessible to new users"
+> and this account had 0 fine-tuning jobs — **awaiting the owner's decision** (see HANDOFF Next steps #2). The approach in
+> this document remains a fallback; the notebook side has been built and smoke-tested.
 >
-> **ตัดสินใจแล้ว 2026-09-26 (session 9):** ผู้ใช้เลือก **(b) Colab LoRA → GGUF ในเครื่อง** ตามเอกสารนี้
-> เดโมเลื่อนแบบไม่มีวัน จึงไม่มี freeze — เริ่มฝั่ง AI Warden ได้ตาม §5 โดย phase A–G และ
-> `demo.sh --auto --agent codex` ต้องเขียวตลอด (ดู HANDOFF Next steps #1)
+> **Decision made 2026-09-26 (session 9):** The owner selected **(b) Colab LoRA → local GGUF** as described here.
+> The demo was postponed with no date, so there is no freeze — AI Warden work may start according to §5, while phases A–G and
+> `demo.sh --auto --agent codex` must remain green throughout (see HANDOFF Next steps #1).
 >
-> **เปลี่ยนจาก §3 (user call 2026-09-26, หลังทดลอง):** agent **ไม่อยู่บน `warden_internal`** แล้ว —
-> session โหมด local อยู่บนเครือข่าย internal ส่วนตัวที่มีแค่ agent + model **offline ล้วน** โค้ดออก
-> นอกเครื่องไม่ได้เชิงโครงสร้าง (M3 ไม่ต้องพึ่ง log ของ squid อีก) ทดลองแล้ว: aider → llama-server
-> ตอบใน 5 วินาที ขณะที่ proxy และ `1.1.1.1:443` ต่อไม่ได้ทั้งคู่; ผลข้างเคียงที่ยอมรับ: pip/npm/git
-> ในโหมดนี้ออกเน็ตไม่ได้ ที่ยืนยันแล้วอีก: `docker run` รับ `--network` สองตัวได้ (Docker 29.8),
-> llama-server รันเป็น `65534:65534` + `--read-only --cap-drop=ALL` ได้, `--no-webui --no-slots`
-> ทำให้ `GET /` = 404, `/slots` = 501, `POST /props` = 501 (`GET /props` ยัง 200 — อ่านอย่างเดียว)
+> **Change to §3 (owner decision 2026-09-26, after testing):** the agent is **no longer on `warden_internal`** —
+> local-mode sessions use a private internal network containing only the agent and model and are **fully offline**. Code cannot
+> leave the machine by design (M3 no longer depends on Squid logs). Tested: aider → llama-server
+> responded in 5 seconds while both the proxy and `1.1.1.1:443` were unreachable; accepted side effect: pip/npm/git
+> cannot access the internet in this mode. Also verified: `docker run` accepts two `--network` options (Docker 29.8),
+> llama-server can run as `65534:65534` with `--read-only --cap-drop=ALL`, and `--no-webui --no-slots`
+> makes `GET /` return 404, `/slots` return 501, and `POST /props` return 501 (`GET /props` still returns 200 — read-only).
 
-## 1. การตัดสินใจ (user call 2026-09-16)
+## 1. Decisions (owner call 2026-09-16)
 
 | Question | Decision |
 |---|---|
-| โมเดลรันที่ไหน | **B: บนเครื่องนี้** ใน container `warden-model` ที่ไม่มีทางออกเน็ต — ไม่ใช่ endpoint บน Colab ผ่าน tunnel |
-| agent ตัวไหน | **aider** (OpenAI-compatible base URL) |
-| เมื่อไร | ออกแบบตอนนี้ โค้ดหลังเดโม |
-| notebook + ข้อมูลเทรน | repo **private** แยก (ชื่อและ path อยู่ใน memory ของผู้ใช้ ไม่ใส่ใน repo public นี้) |
+| Where the model runs | **B: On this machine** in a `warden-model` container with no internet access — not an endpoint on Colab through a tunnel |
+| Which agent | **aider** (OpenAI-compatible base URL) |
+| When | Design now; implement after the demo |
+| Notebook + training data | Separate **private** repository (its name and path are in the owner's memory and are not included in this public repository) |
 
-ทางเลือก A (Colab + tunnel) ถูกตัดเพราะ URL เปลี่ยนทุก session, โค้ดใน workspace ออกนอกเครื่อง
-และ **wildcard ของบริการ tunnel (`.ngrok-free.app`, `.trycloudflare.com`) ใน allowlist =
-เปิดช่อง exfiltration ไปยัง tunnel ของใครก็ได้** ถ้าวันหน้ากลับมาทำ A ต้องมี guard ที่ปฏิเสธ
-wildcard เหล่านี้ใน `whitelist_domains.txt` ก่อน
+Option A (Colab + tunnel) was rejected because the URL changes every session, workspace code would leave the machine,
+and **allowlisting tunnel-service wildcards (`.ngrok-free.app`, `.trycloudflare.com`) opens an exfiltration path
+to anyone's tunnel**. If option A is reconsidered, first add a guard that rejects these wildcards in `whitelist_domains.txt`.
 
-## 2. ข้อเท็จจริงของเครื่องนี้ (verified 2026-09-16)
+## 2. Facts About This Machine (verified 2026-09-16)
 
-- GPU: `NVIDIA GeForce RTX 3050 Laptop GPU, 4096 MiB`, driver 610.88; Docker runtimes มี `nvidia`
-- Docker VM: 12 CPU, RAM ~15.5 GiB
-- ใน agent image: `aider 0.86.2`, `codex-cli 0.156.1` (v1.0.5 build); `NO_PROXY=localhost,127.0.0.1,::1,warden-egress-proxy`
-- pipeline ฝั่ง lab (**verified ด้วย smoke บน CPU**): notebook ทั้งไฟล์รันผ่าน (smoke รอบล่าสุด: LoRA 3 step,
+- GPU: `NVIDIA GeForce RTX 3050 Laptop GPU, 4096 MiB`, driver 610.88; Docker runtimes include `nvidia`.
+- Docker VM: 12 CPUs, ~15.5 GiB RAM.
+- Agent image: `aider 0.86.2`, `codex-cli 0.156.1` (v1.0.5 build); `NO_PROXY=localhost,127.0.0.1,::1,warden-egress-proxy`.
+- Lab pipeline (**verified with a CPU smoke test**): the entire notebook ran successfully (latest smoke: LoRA 3 steps,
   loss 2.2305) → merge → GGUF `q8_0` 144.8 MB → `ghcr.io/ggml-org/llama.cpp:server`
-  (`sha256:79903855d3de…`) โหลดไฟล์ได้ภายใต้ `--read-only --cap-drop=ALL
-  --security-opt no-new-privileges:true` + model mount `:ro` แล้วตอบ `/health` และ
+  (`sha256:79903855d3de…`) loaded the file under `--read-only --cap-drop=ALL
+  --security-opt no-new-privileges:true` + a `:ro` model mount, and responded to `/health` and
   `/v1/chat/completions`
-- image `llama.cpp:server` รันเป็น **root** (`Config.User` ว่าง), entrypoint `/app/llama-server`
-- ค่าเริ่มต้นของ `llama-server --help` (digest ข้างบน): Web UI **เปิด**, `/slots` **เปิด**,
-  `POST /props` ปิด, `--slot-save-path` ปิด, `--tools` ไม่มี (มี `read_file`,
+- The `llama.cpp:server` image runs as **root** (`Config.User` is empty), with entrypoint `/app/llama-server`.
+- Defaults from `llama-server --help` (digest above): Web UI **enabled**, `/slots` **enabled**,
+  `POST /props` disabled, `--slot-save-path` disabled, `--tools` absent (available tools include `read_file`,
   `file_glob_search`, `grep_search`, … — "do not enable in untrusted environments"),
-  MCP proxy ปิด, router mode (`--models-dir`) ปิด
+  MCP proxy disabled, router mode (`--models-dir`) disabled.
 
-## 3. สถาปัตยกรรม
+## 3. Architecture
 
 ```
                  warden_internal (internal: true)          warden_model (internal: true, NEW)
@@ -76,44 +71,44 @@ wildcard เหล่านี้ใน `whitelist_domains.txt` ก่อน
     ▼ allowlist only         NO_PROXY += warden-model                 model *.gguf mounted :ro
 ```
 
-- `warden-model` อยู่บนเครือข่ายใหม่ `warden_model` **เท่านั้น** — ไม่อยู่บน `warden_internal`
-  จึงคุยกับ squid ไม่ได้เลย (ถ้าอยู่เครือข่ายเดียวกับ proxy และถูกเจาะ มันจะออกเน็ตได้เท่ากับ agent)
-- agent อยู่สองเครือข่าย (Docker 29.8 ควรรับ `--network` หลายตัวใน `docker run` — **ต้องพิสูจน์**)
-- flag ของ server ต้องระบุตรง ๆ: `--no-webui --no-slots` และ **ห้าม** `--tools`,
+- `warden-model` is on the new `warden_model` network **only** — not on `warden_internal`
+  so it cannot reach Squid (if it shared a network with the proxy and were compromised, it could reach the internet like the agent).
+- The agent joins two networks (Docker 29.8 is expected to accept multiple `--network` options in `docker run` — **must be verified**).
+- Specify server flags explicitly: `--no-webui --no-slots`, and **do not enable** `--tools`,
   `--mcp-servers-*`, `--ui-mcp-proxy`, `--props`, `--slot-save-path`, `--models-dir`, `--lora`
-  ห้ามส่ง env `LLAMA_ARG_*` จากภายนอกเข้า container
-- hardening เหมือน sentinel: `--read-only --cap-drop=ALL --security-opt no-new-privileges:true`,
-  ลองรันเป็น non-root (`--user 65534:65534`) — **ต้องพิสูจน์ว่า llama-server ยังทำงาน**,
-  memory/pids limit, GPU ผ่าน `--gpus all` + image `:server-cuda` (หรือ CPU ถ้าไม่มี GPU)
-- **pin image ด้วย digest** ไม่ใช้ tag ลอย
-- ก่อน start: sha256 ของ GGUF ต้องตรงกับ `gguf_sha256` ใน manifest ที่ notebook สร้าง
-  ไม่ตรง = ไม่ start ทั้ง model และ agent (exit 78) — parser ของ GGUF เคยมีช่องโหว่
-- lifecycle เหมือน sentinel: start ต่อ session, `docker rm -f` ตอนจบทั้ง exit 0, 78 และ 99
+  Do not pass external `LLAMA_ARG_*` environment variables into the container.
+- Harden like the sentinel: `--read-only --cap-drop=ALL --security-opt no-new-privileges:true`,
+  Try running as non-root (`--user 65534:65534`) — **prove that llama-server still works**;
+  set memory/pids limits; enable GPU with `--gpus all` + the `:server-cuda` image (or CPU if there is no GPU).
+- **Pin the image by digest**, not a floating tag.
+- Before startup, the GGUF SHA-256 must match `gguf_sha256` in the notebook-generated manifest.
+  A mismatch means neither the model nor agent starts (exit 78) — the GGUF parser has had vulnerabilities.
+- Lifecycle matches the sentinel: start per session and run `docker rm -f` at exit, including exit codes 0, 78, and 99.
 - aider: `aider --model openai/warden-coder --openai-api-base http://warden-model:8080/v1`
-  ขนาด 1.5B `q8_0` (~1.6 GB) + context 8192 ควรพอดี VRAM 4 GB (**ประมาณการ ต้องวัด**)
+  A 1.5B `q8_0` model (~1.6 GB) + context 8192 should fit in 4 GB VRAM (**estimate; must be measured**).
 
-## 4. Threat model ที่เพิ่มขึ้น
+## 4. Additional Threat Model
 
-| # | Threat | Control | Drill (เขียนก่อน ต้อง FAIL กับของเดิม) |
+| # | Threat | Control | Drill (write first; must FAIL on the old code) |
 |---|---|---|---|
-| M1 | agent เจาะ llama-server แล้วใช้มันออกเน็ต | `warden-model` อยู่บน `warden_model` เท่านั้น ไม่มี proxy ไม่มี route | จาก netns ของ `warden-model`: ต่อ `warden-egress-proxy:3128` และ IP ภายนอกต้องล้มทั้งคู่ |
-| M2 | ไฟล์ GGUF ถูกสลับหรือเป็นไฟล์อันตราย | sha256 ต้องตรงกับ manifest ก่อน start | แก้ 1 byte ในไฟล์ → exit 78, ไม่มี container ถูกสร้าง |
-| M3 | **ตั้งว่าใช้โมเดลในเครื่อง แต่ส่งโค้ดไป cloud แบบเงียบ ๆ** (bug shape ประจำโปรเจกต์) — `api.openai.com` อยู่ใน allowlist และ aider ใช้ `OPENAI_API_KEY` | session โหมด local **ไม่ forward** `OPENAI_API_KEY`/`ANTHROPIC_API_KEY`/`GEMINI_API_KEY` | export key จริงบนโฮสต์ → รัน session local ที่ได้คำตอบจริง → access log ของ squid ต้องไม่มี CONNECT ไป `api.openai.com`, `api.anthropic.com`, `generativelanguage.googleapis.com` เลย |
-| M4 | agent ใช้ endpoint ของ server อ่านไฟล์/เปลี่ยนค่า/สลับโมเดล | flag ใน §3 + model mount `:ro` | จาก agent: `POST /props`, `GET /slots`, `GET /` (Web UI) ต้องถูกปฏิเสธหรือ 404 |
-| M5 | model container ค้างหลังจบ session (โดยเฉพาะหลัง breach 99) | ลบใน trap เหมือน sentinel | หลัง exit 0 และ 99 ต้องไม่เหลือ container `warden-model` |
-| M6 | llama-server ได้สิทธิ์เกินจำเป็น | flag hardening + non-root | `CapEff=0`, `NoNewPrivs=1`, rootfs read-only, uid ≠ 0 |
-| M7 | GPU passthrough เพิ่มพื้นที่โจมตีถึง driver ของโฮสต์ | ยอมรับและเขียนไว้; opt-in ต่อครั้ง, GPU เฉพาะ model; CPU เป็นค่าเริ่มต้น | phase J (v1.2.0): offload ครบหรือปฏิเสธ, agent ไม่มี device |
+| M1 | Agent compromises llama-server and uses it to access the internet | `warden-model` is on `warden_model` only; no proxy or route | From the `warden-model` netns, connections to `warden-egress-proxy:3128` and an external IP must both fail |
+| M2 | GGUF file is replaced or malicious | SHA-256 must match the manifest before startup | Change 1 byte in the file → exit 78; no container is created |
+| M3 | **Local model is claimed, but code is silently sent to the cloud** (recurring bug pattern) — `api.openai.com` is allowlisted and aider uses `OPENAI_API_KEY` | Local-mode sessions **do not forward** `OPENAI_API_KEY`/`ANTHROPIC_API_KEY`/`GEMINI_API_KEY` | Export a real key on the host → run a local session that gets a real answer → Squid access log must show no CONNECT to `api.openai.com`, `api.anthropic.com`, or `generativelanguage.googleapis.com` |
+| M4 | Agent uses server endpoints to read files, change settings, or switch models | §3 flags + `:ro` model mount | From the agent: `POST /props`, `GET /slots`, and `GET /` (Web UI) must be refused or return 404 |
+| M5 | Model container remains after the session ends (especially after breach 99) | Remove it in a trap, like the sentinel | No `warden-model` container remains after exit 0 or 99 |
+| M6 | llama-server gets excess privileges | Hardening flags + non-root | `CapEff=0`, `NoNewPrivs=1`, read-only rootfs, uid ≠ 0 |
+| M7 | GPU passthrough increases the attack surface to the host driver | Accepted and documented; opt-in per run, GPU for the model only; CPU by default | Phase J (v1.2.0): complete offload or refusal; agent has no device |
 
-ข้อสังเกต: traffic ระหว่าง agent กับ model **ไม่ผ่าน squid** จึงไม่อยู่ใน access log —
-log ของ llama-server คือบันทึกเดียวของเส้นทางนี้ และ canary ยังทำงานเหมือนเดิม
-(model container ไม่ได้ mount workspace)
+Note: Traffic between the agent and model **does not pass through Squid**, so it is not in the access log —
+the llama-server log is the only record for this path. Canaries continue to work as before
+(the model container does not mount the workspace).
 
-## 5. ลำดับงานหลังเดโม
+## 5. Post-Demo Work Sequence
 
-1. เขียน drill M1–M6 ลง `verify-isolation.sh` เป็น phase ใหม่ → รันกับของเดิม ต้อง FAIL
-2. พิสูจน์สมมติฐานใน §3 ทีละข้อด้วยการทดลองเล็กที่สุด (หลาย `--network`, non-root, GPU + VRAM จริง,
-   aider ↔ llama-server) ก่อนเขียน `warden-cli.sh`
-3. `warden-cli.sh run <ws> aider-local --model-manifest <path>`: ตรวจ sha256 → start model →
-   start agent (ไม่ forward cloud keys) → cleanup
-4. THREAT_MODEL + VERIFICATION + README (ภาษาไทย) — output ที่ยกมาต้องมาจากการรันครั้งเดียว
-5. เป็นฟีเจอร์ → **v1.1.0** (ไม่ใช่ patch) หลัง CI เขียวบน tag
+1. Add M1–M6 drills as a new phase in `verify-isolation.sh` → run them against the existing code and require failure.
+2. Verify each §3 assumption with the smallest experiment (multiple `--network` options, non-root, real GPU + VRAM,
+   aider ↔ llama-server) before writing `warden-cli.sh`.
+3. Implement `warden-cli.sh run <ws> aider-local --model-manifest <path>`: verify SHA-256 → start model →
+   start agent (do not forward cloud keys) → cleanup.
+4. Update THREAT_MODEL + VERIFICATION + README (in Thai) — every quoted output must come from a single run.
+5. Treat this as a feature → **v1.1.0** (not a patch) after CI passes on the tag.

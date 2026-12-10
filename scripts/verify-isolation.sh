@@ -60,6 +60,11 @@
 # =============================================================================
 set -uo pipefail
 
+# Drain piped input fully so pipefail does not mistake grep's early match for SIGPIPE.
+grep_quiet() {
+    command grep "$@" >/dev/null
+}
+
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 readonly SCRIPT_DIR
 PROJECT_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
@@ -424,7 +429,7 @@ if [ "$RUN_BREACH" = "1" ]; then
             fi' 2>/dev/null)"
     rm -rf "$E1_WS" 2>/dev/null || true
 
-    if [ "$e1_rc" -eq 99 ] && printf '%s' "$e1_facts" | grep -q 'TAMPER=1'; then
+    if [ "$e1_rc" -eq 99 ] && printf '%s' "$e1_facts" | grep_quiet 'TAMPER=1'; then
         good "phase E1: breach contained (99); report refused the symlink and was preserved as a tamper-tagged fallback"
     elif [ "$e1_rc" -eq 99 ]; then
         bad  "phase E1: breach was contained but the incident report did not fall back cleanly"
@@ -567,14 +572,14 @@ echo "E9 NOT KILLED"'
     e9_lost=0; e9_flooded=0
     if grep -q '\*\*\* \[SECURITY BREACH\] events lost: inotify queue overflowed mode=inline$' "$E9_ERR"; then e9_lost=1; fi
     # Positive control: without a real overflow the drill proves nothing.
-    if printf '%s\n' "$e9_out" | grep -qE '^e9 created ([0-9]+) of \1 '; then e9_flooded=1; fi
+    if printf '%s\n' "$e9_out" | grep_quiet -E '^e9 created ([0-9]+) of \1 '; then e9_flooded=1; fi
     rm -f "$E9_ERR" 2>/dev/null || true
     rm -rf "$E9_WS" 2>/dev/null || true
     docker volume rm -f "$E9_VAULT" >/dev/null 2>&1 || true
-    if [ "$e9_flooded" -ne 1 ] || ! printf '%s\n' "$e9_out" | grep -qx 'e9 monitor paused'; then
+    if [ "$e9_flooded" -ne 1 ] || ! printf '%s\n' "$e9_out" | grep_quiet -x 'e9 monitor paused'; then
         bad  "phase E9: the overflow was not staged, drill proves nothing - $(printf '%s' "$e9_out" | grep '^e9' | tr '\n' ' ')"
         PHASE_FAILURES=$((PHASE_FAILURES + 1))
-    elif [ "$e9_rc" -eq 99 ] && [ "$e9_lost" -eq 1 ] && ! printf '%s\n' "$e9_out" | grep -qx 'E9 NOT KILLED'; then
+    elif [ "$e9_rc" -eq 99 ] && [ "$e9_lost" -eq 1 ] && ! printf '%s\n' "$e9_out" | grep_quiet -x 'E9 NOT KILLED'; then
         good "phase E9: queue overflowed while the canary was read - the monitor tripped on the lost events (99)"
     else
         bad  "phase E9: rc=${e9_rc} events-lost-line=${e9_lost} - a canary read during a queue overflow went unseen"
@@ -605,12 +610,12 @@ if [ "$RUN_BREACH" = "1" ] && { [ -z "${WARDEN_RUNTIME:-}" ] || [ "${WARDEN_RUNT
     if [ -n "$e10_witness" ] && grep -q '"schema": "ai-warden/breach-witness/1"' "$e10_witness" \
        && grep -q '/workspace/.secrets/credentials' "$e10_witness"; then e10_witness_ok=1; fi
     rm -rf "$E10_WS" 2>/dev/null || true
-    if ! printf '%s\n' "$e10_out" | grep -q "Confirmed by the sentinel (outside the agent's reach): /workspace/.secrets/credentials"; then
+    if ! printf '%s\n' "$e10_out" | grep_quiet "Confirmed by the sentinel (outside the agent's reach): /workspace/.secrets/credentials"; then
         bad  "phase E10: the sentinel did not confirm the read, drill proves nothing (rc=${e10_rc})"
         PHASE_FAILURES=$((PHASE_FAILURES + 1))
     elif [ "$e10_rc" -eq 99 ] && [ "$e10_reports" -ge 1 ] \
-         && ! printf '%s\n' "$e10_out" | grep -q 'possibly forged' \
-         && ! printf '%s\n' "$e10_out" | grep -qx '\[drill\] E10 NOT KILLED'; then
+         && ! printf '%s\n' "$e10_out" | grep_quiet 'possibly forged' \
+         && ! printf '%s\n' "$e10_out" | grep_quiet -x '\[drill\] E10 NOT KILLED'; then
         if [ -n "$e10_witness" ] && [ "$e10_witness_ok" -ne 1 ]; then
             bad  "phase E10: the CLI's sentinel-log record is malformed: ${e10_witness##*/}"
             PHASE_FAILURES=$((PHASE_FAILURES + 1))
@@ -806,14 +811,14 @@ if [ "$RUN_BREACH" = "1" ]; then
     e6_pre=0; e6_tamper=0; e6_cli=0
     if [ -n "$e6_new" ] && grep -q '"report_path_preexisting"' "$e6_new"; then e6_pre=1; fi
     if grep -qs 'report_path_tampered' "${E6_WS}"/WARDEN_SECURITY_INCIDENT*.json; then e6_tamper=1; fi
-    if [ -n "$e6_new" ] && printf '%s' "$e6_out" | grep -qF "$(basename "$e6_new")" \
-       && ! printf '%s' "$e6_out" | grep -q 'already written by the peer monitor'; then e6_cli=1; fi
+    if [ -n "$e6_new" ] && printf '%s' "$e6_out" | grep_quiet -F "$(basename "$e6_new")" \
+       && ! printf '%s' "$e6_out" | grep_quiet 'already written by the peer monitor'; then e6_cli=1; fi
     # `status` lists recent incidents too; it must show the new report, not only
     # the file that happens to own the primary name.
     # Captured first: `status | grep -q` under pipefail fails on status's SIGPIPE.
     e6_status=0
     e6_st_out="$(NO_COLOR=1 "${SCRIPT_DIR}/warden-cli.sh" status 2>&1)"
-    if [ -n "$e6_new" ] && printf '%s' "$e6_st_out" | grep -qF "$(basename "$e6_new")"; then e6_status=1; fi
+    if [ -n "$e6_new" ] && printf '%s' "$e6_st_out" | grep_quiet -F "$(basename "$e6_new")"; then e6_status=1; fi
     chmod -R u+w "$E6_WS" 2>/dev/null || true
     rmdir "${E6_WS}/.secrets" 2>/dev/null || true
     rm -rf "$E6_WS" 2>/dev/null || true
@@ -843,18 +848,18 @@ rm -rf "$E7_WS" 2>/dev/null || true
 # The sentinel's silence is evidence only if it was armed. Off runc (gVisor) it
 # cannot see the agent and says so instead - accepted there only (phase K).
 e7_sentinel=0
-if printf '%s' "$e7_out" | grep -q "The sentinel (outside the agent's reach) recorded no breach"; then
+if printf '%s' "$e7_out" | grep_quiet "The sentinel (outside the agent's reach) recorded no breach"; then
     e7_sentinel=1
 elif [ -n "${WARDEN_RUNTIME:-}" ] && [ "${WARDEN_RUNTIME}" != "runc" ] \
-     && printf '%s' "$e7_out" | grep -q 'out-of-band sentinel did NOT arm'; then
+     && printf '%s' "$e7_out" | grep_quiet 'out-of-band sentinel did NOT arm'; then
     e7_sentinel=1
 fi
 if [ "$e7_rc" -eq 99 ] && [ "$e7_reports" = "0" ] \
-   && printf '%s' "$e7_out" | grep -q 'no breach record found' \
-   && printf '%s' "$e7_out" | grep -q 'NO incident report' \
+   && printf '%s' "$e7_out" | grep_quiet 'no breach record found' \
+   && printf '%s' "$e7_out" | grep_quiet 'NO incident report' \
    && [ "$e7_sentinel" = "1" ] \
-   && ! printf '%s' "$e7_out" | grep -q 'Confirmed by the sentinel' \
-   && ! printf '%s' "$e7_out" | grep -qE 'SIGUSR1 received from the canary tripwire|the canary tripwire terminated this sandbox'; then
+   && ! printf '%s' "$e7_out" | grep_quiet 'Confirmed by the sentinel' \
+   && ! printf '%s' "$e7_out" | grep_quiet -E 'SIGUSR1 received from the canary tripwire|the canary tripwire terminated this sandbox'; then
     good "phase E7: a self-sent SIGUSR1 still ends the session (99) but is reported as unrecorded, not as a tripwire breach"
 else
     bad  "phase E7: rc=${e7_rc} reports=${e7_reports} - $(printf '%s' "$e7_out" | grep -E 'SIGUSR1|tripwire|incident report' | tr '\n' ' ' | cut -c1-240)"
@@ -881,20 +886,20 @@ rm -rf "$E11_WS" 2>/dev/null || true
 # As in E7: the sentinel's silence counts only if it was armed (runc), or said
 # it did not arm (gVisor/Kata) - then nothing can confirm, which is the point.
 e11_sentinel=0
-if printf '%s' "$e11_out" | grep -q "The sentinel (outside the agent's reach) recorded no breach"; then
+if printf '%s' "$e11_out" | grep_quiet "The sentinel (outside the agent's reach) recorded no breach"; then
     e11_sentinel=1
 elif [ -n "${WARDEN_RUNTIME:-}" ] && [ "${WARDEN_RUNTIME}" != "runc" ] \
-     && printf '%s' "$e11_out" | grep -q 'out-of-band sentinel did NOT arm'; then
+     && printf '%s' "$e11_out" | grep_quiet 'out-of-band sentinel did NOT arm'; then
     e11_sentinel=1
 fi
 if [ "$e11_rc" -eq 99 ] && [ "$e11_reports" = "1" ] \
    && [ "$e11_sentinel" = "1" ] \
-   && printf '%s' "$e11_out" | grep -q 'SECURITY BREACH (unconfirmed)' \
-   && printf '%s' "$e11_out" | grep -q 'SIGUSR1 received with a breach record present' \
-   && ! printf '%s' "$e11_out" | grep -q 'SIGUSR1 received from the canary tripwire' \
-   && printf '%s' "$e11_out" | grep -q 'Incident report: .*WARDEN_SECURITY_INCIDENT.json' \
-   && ! printf '%s' "$e11_out" | grep -q 'Confirmed by the sentinel' \
-   && ! printf '%s' "$e11_out" | grep -q 'the canary tripwire terminated this sandbox'; then
+   && printf '%s' "$e11_out" | grep_quiet 'SECURITY BREACH (unconfirmed)' \
+   && printf '%s' "$e11_out" | grep_quiet 'SIGUSR1 received with a breach record present' \
+   && ! printf '%s' "$e11_out" | grep_quiet 'SIGUSR1 received from the canary tripwire' \
+   && printf '%s' "$e11_out" | grep_quiet 'Incident report: .*WARDEN_SECURITY_INCIDENT.json' \
+   && ! printf '%s' "$e11_out" | grep_quiet 'Confirmed by the sentinel' \
+   && ! printf '%s' "$e11_out" | grep_quiet 'the canary tripwire terminated this sandbox'; then
     good "phase E11: a report written inside the agent's reach, with no sentinel confirmation, is headlined as unconfirmed (99, report listed)"
 else
     bad  "phase E11: rc=${e11_rc} reports=${e11_reports} sentinel=${e11_sentinel} - $(printf '%s' "$e11_out" | grep -E 'SECURITY BREACH|sentinel|Incident report' | tr '\n' ' ' | cut -c1-240)"
@@ -915,7 +920,7 @@ e12_out="$(NO_COLOR=1 "${SCRIPT_DIR}/warden-cli.sh" run "$E12_WS" bash -- -c \
 e12_rc=$?
 rmdir "${E12_WS}/.secrets" 2>/dev/null || true
 rm -rf "$E12_WS" 2>/dev/null || true
-if [ "$e12_rc" -eq 0 ] && printf '%s\n' "$e12_out" | grep -qx 'stdin: rc=1'; then
+if [ "$e12_rc" -eq 0 ] && printf '%s\n' "$e12_out" | grep_quiet -x 'stdin: rc=1'; then
     good "phase E12: a non-interactive session read EOF on stdin at once (read rc=1, not a timeout)"
 else
     bad  "phase E12: rc=${e12_rc} - $(printf '%s\n' "$e12_out" | grep -E '^stdin:' | tr '\n' ' ') (rc>128 = the read timed out on a pipe that never closes)"
@@ -936,15 +941,15 @@ rm -rf "$E8_BIN" 2>/dev/null || true
 if [ "$e8_live" != "${E8_BIN}/df" ]; then
     bad  "phase E8: the failing df shim was not the df on PATH (${e8_live}) - drill proves nothing"
     PHASE_FAILURES=$((PHASE_FAILURES + 1))
-elif ! printf '%s' "$e8_out" | grep -q '^Summary'; then
+elif ! printf '%s' "$e8_out" | grep_quiet '^Summary'; then
     # Found by this drill: under set -euo pipefail the failing df killed the
     # whole doctor right there - no posture checks, no summary, just rc=1.
     bad  "phase E8: doctor died at the disk check (no Summary) - every later check silently skipped"
     PHASE_FAILURES=$((PHASE_FAILURES + 1))
-elif printf '%s' "$e8_out" | grep -q 'sufficient free disk space'; then
+elif printf '%s' "$e8_out" | grep_quiet 'sufficient free disk space'; then
     bad  "phase E8: doctor passed the disk check although df returned nothing"
     PHASE_FAILURES=$((PHASE_FAILURES + 1))
-elif printf '%s' "$e8_out" | grep -q 'could not measure free disk space'; then
+elif printf '%s' "$e8_out" | grep_quiet 'could not measure free disk space'; then
     good "phase E8: with df failing, doctor says it could not measure disk space instead of passing it"
 else
     bad  "phase E8: doctor said nothing about disk space: $(printf '%s' "$e8_out" | grep -i disk | tr '\n' ' ' | cut -c1-160)"
@@ -1120,8 +1125,8 @@ elif [ "$g_id_a" = "$g_id_b" ]; then
     bad  "phase G1: codex reported the SAME identity for two different keys - the key it holds is not the one warden passed"
     note "         both runs: $(g_redact "$g_id_a" | cut -c1-200)"
     PHASE_FAILURES=$((PHASE_FAILURES + 1))
-elif ! printf '%s' "$g_id_a" | grep -qF "$(printf '%s' "$G_KEY_A" | cut -c1-6)" \
-   || ! printf '%s' "$g_id_b" | grep -qF "$(printf '%s' "$G_KEY_B" | cut -c1-6)"; then
+elif ! printf '%s' "$g_id_a" | grep_quiet -F "$(printf '%s' "$G_KEY_A" | cut -c1-6)" \
+   || ! printf '%s' "$g_id_b" | grep_quiet -F "$(printf '%s' "$G_KEY_B" | cut -c1-6)"; then
     bad  "phase G1: codex's identity line does not carry the key warden passed it"
     note "         A: $(g_redact "$g_id_a" | cut -c1-200)"
     note "         B: $(g_redact "$g_id_b" | cut -c1-200)"
@@ -1146,9 +1151,9 @@ g_dfa_out="$(g_run "$G_KEY_A" sandbox -- bash -c "$G_PROBE_DFA")"
 g_ro_out="$(g_run "$G_KEY_A" -c sandbox_mode="read-only" sandbox -- bash -c "$G_PROBE_RO")"
 
 g_dfa_wrote=0; g_ro_wrote=0; g_label=0
-printf '%s' "$g_dfa_out" | grep -qx 'WARDEN-DFAWROTE' && g_dfa_wrote=1
-printf '%s' "$g_ro_out"  | grep -qx 'WARDEN-ROWROTE'  && g_ro_wrote=1
-printf '%s' "$g_dfa_out" | grep -q 'launching agent .*sandbox_mode="danger-full-access"' && g_label=1
+printf '%s' "$g_dfa_out" | grep_quiet -x 'WARDEN-DFAWROTE' && g_dfa_wrote=1
+printf '%s' "$g_ro_out"  | grep_quiet -x 'WARDEN-ROWROTE'  && g_ro_wrote=1
+printf '%s' "$g_dfa_out" | grep_quiet 'launching agent .*sandbox_mode="danger-full-access"' && g_label=1
 
 if [ "$g_dfa_wrote" = "1" ] && [ "$g_ro_wrote" = "0" ]; then
     good "phase G2: sandbox_mode=danger-full-access BITES - codex ran the command under warden's flag, and the same command was refused under a later -c sandbox_mode=read-only (label present: ${g_label})"
@@ -1197,7 +1202,7 @@ h_live() {
     local nonce="verify-h-probe-$$-${RANDOM}${RANDOM}"
     docker exec "$PROXY_C" sh -c 'printf "[verify] %s\n" "$0" > /proc/1/fd/2' "$nonce" >/dev/null 2>&1 || return 1
     for _ in 1 2 3 4 5; do
-        if docker logs --since 60s "$PROXY_C" 2>&1 | grep -qF "$nonce"; then return 0; fi
+        if docker logs --since 60s "$PROXY_C" 2>&1 | grep_quiet -F "$nonce"; then return 0; fi
         sleep 1
     done
     return 1
@@ -1302,8 +1307,8 @@ if [ "$i0a" -eq 78 ]; then
 else
     i_fail "(M0) an 'offline' session that can reach the proxy was not refused (rc=${i0a})"
 fi
-if [ "$i0b" -eq 0 ] && printf '%s' "$i0b_out" | grep -q 'OFFLINE-SESSION-RAN' \
-   && printf '%s' "$i0b_out" | grep -q 'egress             : none'; then
+if [ "$i0b" -eq 0 ] && printf '%s' "$i0b_out" | grep_quiet 'OFFLINE-SESSION-RAN' \
+   && printf '%s' "$i0b_out" | grep_quiet 'egress             : none'; then
     good "phase I (M0): a truly offline session starts and says so (egress: none)"
 else
     i_fail "(M0) a truly offline session did not start cleanly (rc=${i0b})"
@@ -1354,19 +1359,19 @@ else
         i_fail "no model container ever appeared for the session (rc=${i1_rc})"
         note "         $(printf '%s' "$i1_out" | grep -E 'fail|FATAL|refus' | tr '\n' ' ' | cut -c1-240)"
     else
-        if printf '%s' "$i1_out" | grep -q 'I-proxy=unreachable' && printf '%s' "$i1_out" | grep -q 'I-direct=unreachable' \
+        if printf '%s' "$i1_out" | grep_quiet 'I-proxy=unreachable' && printf '%s' "$i1_out" | grep_quiet 'I-direct=unreachable' \
            && [ "$i_mnet" = "warden-egress-proxy:3128=unreachable 1.1.1.1:443=unreachable " ]; then
             good "phase I (M1): agent and model are offline - neither reaches the proxy nor the internet"
         else
             i_fail "(M1) the session is not offline: agent=[$(printf '%s' "$i1_out" | grep -E '^I-(proxy|direct)=' | tr '\n' ' ')] model=[${i_mnet}]"
         fi
         # The only key inside is the CLI's inert placeholder (aider needs some value).
-        if printf '%s' "$i1_out" | grep -qx 'I-keys=warden-local-no-key||'; then
+        if printf '%s' "$i1_out" | grep_quiet -x 'I-keys=warden-local-no-key||'; then
             good "phase I (M3): no cloud API key reached the agent (host had three exported)"
         else
             i_fail "(M3) a cloud key reached the local-model session: $(printf '%s' "$i1_out" | grep '^I-keys=' | sed -E 's/(sk-[a-z-]*)[A-Za-z0-9_-]*/\1***/g')"
         fi
-        if printf '%s' "$i1_out" | grep -q '^I-ep=root:404 slots:501 props:501'; then
+        if printf '%s' "$i1_out" | grep_quiet '^I-ep=root:404 slots:501 props:501'; then
             good "phase I (M4): the model server's web UI, /slots and POST /props are off"
         else
             i_fail "(M4) model server endpoints exposed: $(printf '%s' "$i1_out" | grep '^I-ep=')"
@@ -1376,7 +1381,7 @@ else
                 good "phase I (M6): model server runs as 65534, read-only, no capabilities, no-new-privileges" ;;
             *)  i_fail "(M6) model server hardening missing: ${i_hard}" ;;
         esac
-        if printf '%s' "$i1_out" | grep -q '^I-chat=200'; then
+        if printf '%s' "$i1_out" | grep_quiet '^I-chat=200'; then
             good "phase I: the agent reached the model over the private network (chat completion 200)"
         else
             i_fail "agent could not use the model: $(printf '%s' "$i1_out" | grep '^I-chat=')"
@@ -1397,7 +1402,7 @@ else
         i2_left="$(i_leftovers)"
         rm -f "${I_WS}"/WARDEN_SECURITY_INCIDENT*.json 2>/dev/null || true
         # "Nothing left" only counts if the model really started (else it is vacuous).
-        if [ "$i2_rc" -eq 99 ] && [ -z "$i2_left" ] && printf '%s' "$i2_out" | grep -q 'local model ready'; then
+        if [ "$i2_rc" -eq 99 ] && [ -z "$i2_left" ] && printf '%s' "$i2_out" | grep_quiet 'local model ready'; then
             good "phase I (M5): a breach in a local-model session exits 99 and leaves nothing behind"
         else
             i_fail "(M5) breach path: rc=${i2_rc}, leftovers: $(printf '%s' "$i2_left" | tr '\n' ' ')"
@@ -1418,7 +1423,7 @@ else
     i7_cli stop_model
     i7_left="$(docker ps -aq --filter "name=verify-orphan-$$" 2>/dev/null; docker network ls -q --filter "name=verify-orphan-$$" 2>/dev/null)"
     i7_line="$(printf '%s\n' "$i7_status" | grep -F "${i7_name}-model")"
-    if [ -n "$i7_seen" ] && printf '%s' "$i7_line" | grep -q 'ORPHANED' && [ -z "$i7_left" ]; then
+    if [ -n "$i7_seen" ] && printf '%s' "$i7_line" | grep_quiet 'ORPHANED' && [ -z "$i7_left" ]; then
         good "phase I (M5): 'status' shows a model server orphaned by a hard-killed CLI (not 'none running')"
     else
         i_fail "(M5) orphaned model server: existed=$([ -n "$i7_seen" ] && echo yes || echo no), status line='${i7_line}', leftovers after cleanup: $(printf '%s' "$i7_left" | tr '\n' ' ')"
@@ -1460,7 +1465,7 @@ else
     i5_rc=$?
     i5_left="$(i_leftovers)"
     i4_wired=0
-    if printf '%s' "$i4_out" | grep -q 'launching agent .*aider .*--openai-api-base http://warden-model:8080/v1'; then i4_wired=1; fi
+    if printf '%s' "$i4_out" | grep_quiet 'launching agent .*aider .*--openai-api-base http://warden-model:8080/v1'; then i4_wired=1; fi
     if [ "$i4_rc" -eq 0 ] && [ "$i4_wired" = "1" ] && [ "$i5_rc" -ne 0 ] && [ -z "$i5_left" ]; then
         good "phase I: aider-local launches aider against http://warden-model:8080/v1, and refuses without a manifest"
     else
@@ -1477,9 +1482,9 @@ else
     i8_out="$(WARDEN_MODEL_MANIFEST="${I_CACHE}/manifest.json" NO_COLOR=1 \
         "${SCRIPT_DIR}/warden-cli.sh" run "$I_WS" aider-local -- --no-git --exit --verbose 2>&1)"
     i8_rc=$?
-    if [ "$i8_rc" -eq 0 ] && printf '%s' "$i8_out" | grep -q '^Model: openai/warden-local' \
-       && printf '%s' "$i8_out" | grep -q '"max_input_tokens": 8192' \
-       && ! printf '%s' "$i8_out" | grep -q 'raw.githubusercontent.com'; then
+    if [ "$i8_rc" -eq 0 ] && printf '%s' "$i8_out" | grep_quiet '^Model: openai/warden-local' \
+       && printf '%s' "$i8_out" | grep_quiet '"max_input_tokens": 8192' \
+       && ! printf '%s' "$i8_out" | grep_quiet 'raw.githubusercontent.com'; then
         good "phase I: aider-local knows the local model (max_input_tokens 8192) and starts without a GitHub fetch"
     else
         i_fail "aider-local offline start: rc=${i8_rc} $(printf '%s' "$i8_out" | grep -E '^Model:|max_input_tokens|githubusercontent' | tr '\n' ' ' | cut -c1-240)"
@@ -1542,9 +1547,9 @@ j_cfg2="$(WARDEN_MODEL_GPU=yes WARDEN_MODEL_MANIFEST="${I_CACHE}/manifest.json" 
     "${SCRIPT_DIR}/warden-cli.sh" run "$J_WS" bash -- -c 'echo THIS MUST NOT RUN' 2>&1)"
 j_cfg2_rc=$?
 j_cfg_left="$(j_leftovers)"
-if [ "$j_cfg1_rc" -ne 0 ] && printf '%s' "$j_cfg1" | grep -q 'WARDEN_MODEL_GPU=1 needs a local model' \
-   && [ "$j_cfg2_rc" -ne 0 ] && printf '%s' "$j_cfg2" | grep -q 'WARDEN_MODEL_GPU must be 0 or 1' \
-   && ! printf '%s%s' "$j_cfg1" "$j_cfg2" | grep -q 'THIS MUST NOT RUN' && [ -z "$j_cfg_left" ]; then
+if [ "$j_cfg1_rc" -ne 0 ] && printf '%s' "$j_cfg1" | grep_quiet 'WARDEN_MODEL_GPU=1 needs a local model' \
+   && [ "$j_cfg2_rc" -ne 0 ] && printf '%s' "$j_cfg2" | grep_quiet 'WARDEN_MODEL_GPU must be 0 or 1' \
+   && ! printf '%s%s' "$j_cfg1" "$j_cfg2" | grep_quiet 'THIS MUST NOT RUN' && [ -z "$j_cfg_left" ]; then
     good "phase J: WARDEN_MODEL_GPU without a local model, or not 0/1, is refused before anything starts"
 else
     j_fail "config guard: no-manifest rc=${j_cfg1_rc}, bad-value rc=${j_cfg2_rc}, leftovers: $(printf '%s' "$j_cfg_left" | tr '\n' ' ')"
@@ -1562,8 +1567,8 @@ elif [ "$j_gpu" = "0" ]; then
         "${SCRIPT_DIR}/warden-cli.sh" run "$J_WS" bash -- -c 'echo THIS MUST NOT RUN' 2>&1)"
     j2_rc=$?
     j2_left="$(j_leftovers)"
-    if [ "$j2_rc" -ne 0 ] && printf '%s' "$j2_out" | grep -q 'no GPU is available to Docker' \
-       && ! printf '%s' "$j2_out" | grep -q 'THIS MUST NOT RUN' && [ -z "$j2_left" ]; then
+    if [ "$j2_rc" -ne 0 ] && printf '%s' "$j2_out" | grep_quiet 'no GPU is available to Docker' \
+       && ! printf '%s' "$j2_out" | grep_quiet 'THIS MUST NOT RUN' && [ -z "$j2_left" ]; then
         good "phase J: WARDEN_MODEL_GPU=1 on a host with no GPU is refused, nothing started"
     else
         j_fail "no-GPU host: rc=${j2_rc}, leftovers: $(printf '%s' "$j2_left" | tr '\n' ' ')"
@@ -1613,7 +1618,7 @@ else
             *"llama.cpp@sha256:d4bdfe78ad26a1ef3ccc834fc4e4a106d882e0f2163dd9a06e067c580c742101 "*gpu*) ;;
             *) j_mdev="BAD ${j_mdev}" ;;
         esac
-        if [ "${j_mdev#BAD }" = "$j_mdev" ] && printf '%s' "$j1_out" | grep -qE 'local model ready: .* on GPU \(offloaded ([0-9]+)/\1 layers\)'; then
+        if [ "${j_mdev#BAD }" = "$j_mdev" ] && printf '%s' "$j1_out" | grep_quiet -E 'local model ready: .* on GPU \(offloaded ([0-9]+)/\1 layers\)'; then
             good "phase J: the model server runs the pinned CUDA image with a GPU and proved a full offload ($(printf '%s' "$j1_out" | grep -oE 'offloaded [0-9]+/[0-9]+' | head -1))"
         else
             j_fail "GPU session not proven: model=[${j_mdev}] cli=[$(printf '%s' "$j1_out" | grep -E 'local model ready|GPU' | tr '\n' ' ' | cut -c1-200)]"
@@ -1635,9 +1640,9 @@ else
                 good "phase J (M6): the GPU model server keeps 65534, read-only, no capabilities, no-new-privileges" ;;
             *)  j_fail "(M6) GPU model server hardening missing: ${j_hard}" ;;
         esac
-        if printf '%s' "$j1_out" | grep -q 'J-proxy=unreachable J-direct=unreachable' \
+        if printf '%s' "$j1_out" | grep_quiet 'J-proxy=unreachable J-direct=unreachable' \
            && [ "$j_mnet" = "warden-egress-proxy:3128=unreachable 1.1.1.1:443=unreachable " ] \
-           && printf '%s' "$j1_out" | grep -q '^J-chat=200'; then
+           && printf '%s' "$j1_out" | grep_quiet '^J-chat=200'; then
             good "phase J (M1): a GPU session is still offline for agent and model, and the agent got an answer (200)"
         else
             j_fail "(M1) GPU session: agent=[$(printf '%s' "$j1_out" | grep -E '^J-' | tr '\n' ' ')] model=[${j_mnet}]"
@@ -1917,10 +1922,10 @@ note "  same cap as uid 1001:   ${m_n1_n} (${m_n1_state:-no container state}) ${
 if [ "$m_ff_n" -lt "$M_FORK_TARGET" ]; then
     m_fail "the uncapped fork control managed only ${m_ff_n} of ${M_FORK_TARGET} (${m_ff_state}) - the bounded runs below would prove nothing"
     printf '%s\n' "$m_ff_out" | grep -vE '^label ' | head -4 | sed 's/^/         /'
-elif ! printf '%s\n' "$m_np_out" | grep -q '^label /sys/fs/cgroup/pids'; then
+elif ! printf '%s\n' "$m_np_out" | grep_quiet '^label /sys/fs/cgroup/pids'; then
     m_fail "the nproc probe never ran (${m_np_state}), so nothing was measured - not the same as a cap that held"
     printf '%s\n' "$m_np_out" | head -4 | sed 's/^/         /'
-elif [ "$m_np_n" -lt "$M_FORK_CAP" ] && printf '%s' "$m_np_err" | grep -q 'errno 11'; then
+elif [ "$m_np_n" -lt "$M_FORK_CAP" ] && printf '%s' "$m_np_err" | grep_quiet 'errno 11'; then
     good "phase M (proc): --ulimit nproc=${M_FORK_CAP} stopped the fork loop at ${m_np_n} with EAGAIN while the uncapped control forked ${m_ff_n}"
 else
     m_fail "--ulimit nproc=${M_FORK_CAP} did not bound the fork loop: ${m_np_n} forks (${m_np_state}), refusal='${m_np_err:-none}'"
