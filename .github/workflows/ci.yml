@@ -148,10 +148,6 @@ jobs:
     name: Image CVE scan
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    outputs:
-      image_artifact_id: ${{ steps.upload_image_artifact.outputs['artifact-id'] }}
-      agent_image_id: ${{ steps.export_images.outputs.agent_image_id }}
-      proxy_image_id: ${{ steps.export_images.outputs.proxy_image_id }}
     steps:
       - uses: actions/checkout@v5
 
@@ -207,110 +203,6 @@ jobs:
           docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
             aquasec/trivy:latest image --scanners vuln --severity HIGH,CRITICAL \
             --ignore-unfixed --quiet ai-warden/agent:latest || true
-
-      - name: Create compressed image transfer artifact (PR diagnostic)
-        id: export_images
-        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
-        continue-on-error: true
-        timeout-minutes: 5
-        env:
-          IMAGE_DIR: ${{ runner.temp }}/warden-image-transfer
-        run: |
-          set -euo pipefail
-          mkdir -p "$IMAGE_DIR"
-          started_ns="$(date +%s%N)"
-          docker image save ai-warden/agent:latest ai-warden/egress-proxy:latest \
-            | gzip -1 > "$IMAGE_DIR/images.tar.gz"
-          ended_ns="$(date +%s%N)"
-          compression_ms=$(((ended_ns - started_ns) / 1000000))
-          archive_bytes="$(stat -c '%s' "$IMAGE_DIR/images.tar.gz")"
-          agent_image_id="$(docker image inspect --format '{{.Id}}' ai-warden/agent:latest)"
-          proxy_image_id="$(docker image inspect --format '{{.Id}}' ai-warden/egress-proxy:latest)"
-          (
-            cd "$IMAGE_DIR"
-            sha256sum images.tar.gz > SHA256SUMS
-          )
-          {
-            printf 'commit_sha=%s\n' "$GITHUB_SHA"
-            printf 'agent_image_id=%s\n' "$agent_image_id"
-            printf 'proxy_image_id=%s\n' "$proxy_image_id"
-            printf 'archive_bytes=%s\n' "$archive_bytes"
-          } > "$IMAGE_DIR/manifest.txt"
-          printf 'compressed_archive_bytes=%s\ncompression_ms=%s\n' \
-            "$archive_bytes" "$compression_ms" >> "$GITHUB_OUTPUT"
-          printf 'agent_image_id=%s\nproxy_image_id=%s\n' \
-            "$agent_image_id" "$proxy_image_id" >> "$GITHUB_OUTPUT"
-          printf 'Compressed Docker image archive: %s bytes (gzip -1)\n' "$archive_bytes"
-          printf 'Compression time: %s ms\n' "$compression_ms"
-          {
-            printf '### Pull-request image artifact probe\n\n'
-            printf 'Compressed combined images: `%s` bytes (`gzip -1`)\n\n' "$archive_bytes"
-            printf 'Compression time: `%s` ms. Artifact is diagnostic and is not used by isolation jobs.\n' "$compression_ms"
-          } >> "$GITHUB_STEP_SUMMARY"
-
-      - name: Upload image transfer artifact (PR diagnostic)
-        id: upload_image_artifact
-        if: steps.export_images.outcome == 'success'
-        continue-on-error: true
-        timeout-minutes: 10
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        with:
-          name: warden-images-${{ github.run_id }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/warden-image-transfer/
-          if-no-files-found: error
-          retention-days: 1
-          compression-level: 0
-
-  image_artifact_transfer:
-    name: Image artifact round-trip (diagnostic)
-    needs: vulnerabilities
-    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && needs.vulnerabilities.outputs.image_artifact_id != ''
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    continue-on-error: true
-    permissions:
-      actions: read
-    steps:
-      - name: Download image transfer artifact
-        id: download_image_artifact
-        timeout-minutes: 10
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
-        with:
-          artifact-ids: ${{ needs.vulnerabilities.outputs.image_artifact_id }}
-          path: ${{ runner.temp }}/warden-image-transfer
-
-      - name: Verify and load downloaded images
-        env:
-          IMAGE_DIR: ${{ runner.temp }}/warden-image-transfer
-          EXPECTED_COMMIT_SHA: ${{ github.sha }}
-          EXPECTED_AGENT_IMAGE_ID: ${{ needs.vulnerabilities.outputs.agent_image_id }}
-          EXPECTED_PROXY_IMAGE_ID: ${{ needs.vulnerabilities.outputs.proxy_image_id }}
-        run: |
-          set -euo pipefail
-          cd "$IMAGE_DIR"
-          archive_bytes="$(stat -c '%s' images.tar.gz)"
-          sha256sum --check SHA256SUMS
-          gzip -t images.tar.gz
-          test "$(sed -n 's/^commit_sha=//p' manifest.txt)" = "$EXPECTED_COMMIT_SHA"
-          started_ns="$(date +%s%N)"
-          gzip -dc images.tar.gz | docker image load
-          ended_ns="$(date +%s%N)"
-          load_ms=$(((ended_ns - started_ns) / 1000000))
-          agent_image_id="$(docker image inspect --format '{{.Id}}' ai-warden/agent:latest)"
-          proxy_image_id="$(docker image inspect --format '{{.Id}}' ai-warden/egress-proxy:latest)"
-          test "$agent_image_id" = "$EXPECTED_AGENT_IMAGE_ID"
-          test "$proxy_image_id" = "$EXPECTED_PROXY_IMAGE_ID"
-          test "$(sed -n 's/^agent_image_id=//p' manifest.txt)" = "$agent_image_id"
-          test "$(sed -n 's/^proxy_image_id=//p' manifest.txt)" = "$proxy_image_id"
-          printf 'Downloaded compressed artifact bytes: %s\n' "$archive_bytes"
-          printf 'Docker image load time: %s ms\n' "$load_ms"
-          printf 'Verified agent image ID: %s\n' "$agent_image_id"
-          printf 'Verified proxy image ID: %s\n' "$proxy_image_id"
-          {
-            printf '### Downloaded image artifact\n\n'
-            printf 'Downloaded compressed archive: `%s` bytes\n\n' "$archive_bytes"
-            printf 'Docker image load time: `%s` ms; both image IDs matched the producer manifest.\n' "$load_ms"
-          } >> "$GITHUB_STEP_SUMMARY"
 
   # ===========================================================================
   integration:
@@ -758,4 +650,3 @@ jobs:
             fi
             echo "no open ci-red issues"
           fi
-
