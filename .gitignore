@@ -29,3 +29,6 @@ desktop.ini
 # Python bytecode
 __pycache__/
 *.py[cod]
+
+# Codex skill mirror; source lives under .claude/skills.
+.codex/skills/
