@@ -1185,15 +1185,37 @@ info "a silently dead egress audit trail must be detected and healed, never trus
 printf '\n'
 
 PROXY_C="warden-egress-proxy"
+# Docker Desktop on WSL2 may not expose the daemon's internal log path through
+# helper-container bind mounts. Probe the exact file before attempting corruption.
+h_wsl2_docker_desktop() {
+    case "$(uname -r 2>/dev/null)" in
+        *microsoft-standard-WSL2*) [ "$(docker info --format '{{.OperatingSystem}}' 2>/dev/null)" = "Docker Desktop" ] ;;
+        *) return 1 ;;
+    esac
+}
+h_log_accessible() {
+    local lp rc
+    lp="$(docker inspect -f '{{.LogPath}}' "$PROXY_C" 2>/dev/null || true)"
+    [ -n "$lp" ] || return 2
+    docker image inspect "$AGENT_IMAGE" >/dev/null 2>&1 || return 2
+    docker run --rm --user 0:0 --network none \
+        --mount "type=bind,source=$lp,target=/warden-proxy-log,readonly" \
+        --entrypoint sh "$AGENT_IMAGE" -c 'test -f /warden-proxy-log' >/dev/null 2>&1
+    rc=$?
+    case "$rc" in
+        0) return 0 ;;
+        1|125) return 1 ;;
+        *) return 2 ;;
+    esac
+}
 # Reproduce the corruption: append NULs to the proxy's own json log, as root,
-# from a helper container that mounts the log directory (works on Docker Desktop,
-# where the path is inside the VM, and on a Linux host alike).
+# from a helper container that can mount the daemon-managed log directory.
 h_corrupt() {
     local lp; lp="$(docker inspect -f '{{.LogPath}}' "$PROXY_C" 2>/dev/null || true)"
     [ -n "$lp" ] || return 1
     docker run --rm --user 0:0 --network none -v "$(dirname "$lp"):/logdir" \
         --entrypoint sh "$AGENT_IMAGE" -c \
-        'head -c 519 /dev/zero >> "/logdir/$1" && printf "\n\n" >> "/logdir/$1"' h "$(basename "$lp")" \
+        'test -f "/logdir/$1" && head -c 519 /dev/zero >> "/logdir/$1" && printf "\n\n" >> "/logdir/$1"' h "$(basename "$lp")" \
         >/dev/null 2>&1
 }
 # The trail is live iff a line written to the proxy's stderr comes back from
@@ -1209,8 +1231,19 @@ h_live() {
 }
 h_id() { docker inspect -f '{{.Id}}' "$PROXY_C" 2>/dev/null || true; }
 
-if [ "$(docker inspect -f '{{.HostConfig.LogConfig.Type}}' "$PROXY_C" 2>/dev/null)" != "json-file" ]; then
+h_log_driver="$(docker inspect -f '{{.HostConfig.LogConfig.Type}}' "$PROXY_C" 2>/dev/null)"
+h_log_access_rc=0
+if [ "$h_log_driver" = "json-file" ] && h_wsl2_docker_desktop; then
+    h_log_accessible
+    h_log_access_rc=$?
+fi
+if [ "$h_log_driver" != "json-file" ]; then
     note "phase H: the proxy does not use the json-file log driver here - drill skipped"
+elif [ "$h_log_access_rc" -eq 1 ]; then
+    note "phase H: skipped on WSL2 with Docker Desktop because the helper cannot mount the daemon-managed proxy log file"
+elif [ "$h_log_access_rc" -ne 0 ]; then
+    bad "phase H: could not validate access to the proxy daemon log file (rc=${h_log_access_rc})"
+    PHASE_FAILURES=$((PHASE_FAILURES + 1))
 else
     # H-precondition: the drill's own corruption must actually kill the trail,
     # or a "healed" verdict below would prove nothing.

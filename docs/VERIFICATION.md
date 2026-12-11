@@ -265,6 +265,11 @@ may contain a NUL byte, causing `docker logs` to return nothing new even while s
 If it says `DEAD`, run `./scripts/warden-cli.sh up` — it recreates the proxy (if no sandbox is using it)
 and verify again. `run` does this automatically (suite phase H).
 
+Phase H's corruption fixture mounts the Docker daemon's json log file into a helper container. On WSL2 with
+Docker Desktop, that daemon-managed file may not be exposed through bind mounts. In that case the suite reports
+`SKIP` only after a read-only probe cannot access the exact log file; Linux CI continues to run the full
+corruption and recovery drill. A skipped phase is unverified on that host.
+
 ### 1.4 Canary tripwire
 
 First, check which paths are "genuinely enforced" on your machine — the monitor reports them when the container starts:
