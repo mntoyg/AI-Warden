@@ -1,115 +1,102 @@
-# AI Warden — แผนงานเป็น phase (เขียน 2026-09-28, session 12)
+# AI Warden — Phased Roadmap (written 2026-09-28, session 12)
 
-แผนนี้เรียงตามลำดับที่ควรทำ แต่ละ phase มี **เงื่อนไข "เสร็จ"** ที่ต้องรันจริงให้ผ่าน ไม่ใช่แค่เขียนโค้ดเสร็จ
-(CLAUDE.md: *Done means run*) ถ้าเหตุผลของ phase ไหนไม่จริงแล้ว ให้ลบ phase นั้นทิ้งแทนที่จะทำต่อ
-`.ai/HANDOFF.md` ยังคงเป็นที่เก็บสถานะปัจจุบัน ส่วนไฟล์นี้บอกทิศทาง
+This roadmap lists work in the recommended order. Each phase has a **definition of done** that must pass in an actual run, not merely finish as code (CLAUDE.md: *Done means run*). If a phase's rationale is no longer valid, remove that phase rather than continuing it.
+`.ai/HANDOFF.md` remains the source of current status; this file describes direction.
 
 ---
 
-## Phase 0 — Demo ครั้งแรก · เลื่อน ไม่มีวันใหม่
+## Phase 0 — First Demo · Postponed, No New Date
 
-**2026-10-07 (session 13):** วันที่ 2026-09-29 ผ่านไปโดยยังไม่ได้อัด ไม่มีวันใหม่ จึงไม่ freeze แล้ว ตารางด้านล่างยังใช้ได้เมื่อได้วันใหม่ (ใช้ v1.2.6)
+**2026-10-07 (session 13):** 2026-09-29 passed without a recording, and no new date has been set, so the freeze is canceled. The table below remains applicable once a new date is set (use v1.2.6).
 
-**เป้าหมาย:** อัดวิดีโอ 4 องก์บนเครื่อง Windows + Docker Desktop ด้วย **v1.2.5** (ไม่ rebuild)
+**Goal:** Record a four-act video on Windows + Docker Desktop using **v1.2.5** (do not rebuild).
 
-| ขั้น | คำสั่ง / การกระทำ | เสร็จเมื่อ |
+| Step | Command / Action | Complete When |
 |---|---|---|
-| เติมเครดิต OpenAI | (ผู้ใช้) | ข้อ 5 ด้านล่างไม่เจอ `Quota exceeded` |
-| Pre-flight | `docs/DEMO.md` §1 ข้อ 1–6 | ทุกข้อผ่านตามคอลัมน์ Pass condition |
-| ซ้อมอัตโนมัติ | `./scripts/demo.sh --auto --agent codex` | `READY` และ `DEMO COMPLETE` |
-| ซ้อมแบบโต้ตอบ | `./scripts/demo.sh --agent codex` ใน Windows Terminal | องก์ 4 ส่งเทอร์มินัลให้ codex ได้, honeypot → exit 99 |
-| พูดข้อจำกัดออกกล้อง | `docs/DEMO.md` §3 | รวมข้อใหม่: DNS exfiltration ใน v1.2.5 (แก้แล้ว รอ v1.2.6) |
-| อัดจริง | `./scripts/demo.sh --agent codex` | วิดีโอ + บันทึกผลลงใน HANDOFF (อะไรผิดคาด) |
+| Add OpenAI credits | (owner) | Step 5 below no longer reports `Quota exceeded` |
+| Pre-flight | `docs/DEMO.md` §1, steps 1–6 | Every item passes its Pass condition |
+| Automated rehearsal | `./scripts/demo.sh --auto --agent codex` | `READY` and `DEMO COMPLETE` |
+| Interactive rehearsal | `./scripts/demo.sh --agent codex` in Windows Terminal | Act 4 hands the terminal to codex; honeypot → exit 99 |
+| State limitations on camera | `docs/DEMO.md` §3 | Include the new limitation: DNS exfiltration in v1.2.5 (fixed, pending v1.2.6) |
+| Record | `./scripts/demo.sh --agent codex` | Video + notes in HANDOFF about anything unexpected |
 
-ห้ามในช่วงนี้: `build`, `build --pull`, merge branch ที่แก้ `core/` หรือ `scripts/` เข้า main
+Do not run during this phase: `build`, `build --pull`, or merge a branch that changes `core/` or `scripts/` into main.
 
 ---
 
-## Phase 1 — ออก v1.2.6 (security)
+## Phase 1 — Release v1.2.6 (Security)
 
-**2026-10-07 (session 13):** PR #1 merge เข้า main แล้ว (`9d265d0`) CI บน image จริงเขียว แต่ git proxy ของ session คลาวด์ปฏิเสธการ push tag (403) จึงยังไม่มี tag `v1.2.6`, release และ superseded note บน v1.2.5 — ผู้ใช้สร้างใน GitHub UI ที่เหลือคือขั้นบนเครื่อง Windows (`build --pull`, path codex จริง, suite A–L บน Docker Desktop, quote VERIFICATION.md) = HANDOFF Next steps #1
+**2026-10-07 (session 13):** PR #1 was merged into main (`9d265d0`). CI passed on the real image, but the cloud session's Git proxy rejected the tag push (403), so the `v1.2.6` tag, release, and superseded note on v1.2.5 do not exist yet — the owner created them in the GitHub UI. Remaining work is on the Windows machine (`build --pull`, real Codex path, suite A–L on Docker Desktop, quote VERIFICATION.md) = HANDOFF Next steps #1.
 
-**ทำไม:** v1.2.5 มีช่อง DNS exfiltration ผ่าน proxy (ยืนยันบน Squid 5.7 จริง) และ tripwire เงียบเมื่อคิว
-inotify ล้น ตัวแก้อยู่บน branch `claude/wizardly-edison-9pzqzk` และผ่าน CI บน image จริงแล้ว
-(run 36364368300; negative proof 36365091898)
+**Why:** v1.2.5 had a DNS exfiltration path through the proxy (confirmed on real Squid 5.7) and the tripwire went silent when the inotify queue overflowed. The fixes are on branch `claude/wizardly-edison-9pzqzk` and have passed CI on the real image (run 36364368300; negative proof 36365091898).
 
-| ขั้น | เสร็จเมื่อ |
+| Step | Complete When |
 |---|---|
-| merge branch เข้า main, bump เป็น 1.2.6 (monitor, CLI, entrypoint, CHANGELOG) | `grep -rn 1.2.5` เหลือแต่ประวัติ |
-| `./scripts/warden-cli.sh build --pull` บนเครื่อง Windows | build ผ่าน, จดเวอร์ชัน codex/claude/aider |
-| path agent จริง: `warden-cli.sh run <ws> codex -- exec ...` + อ่าน honeypot | ตอบได้ และ honeypot → exit 99 |
-| `./scripts/verify-isolation.sh` บน Docker Desktop | A–L ผ่าน exit 0, `enforced=4/7`, **3b2 ผ่าน** (ครั้งแรกที่เจอ DNS ของ Docker Desktop) |
-| `docs/VERIFICATION.md` quote ใหม่จาก run เดียว | ตรวจทีละบรรทัดด้วยสคริปต์ |
-| tag `v1.2.6` + release + superseded note บน v1.2.5 | CI เขียวบน tag, อ่าน release กลับมาตรวจ |
-| ลบ branch ชั่วคราว `kata-probe`, `verify-s12` | `git ls-remote --heads origin` ไม่เหลือ |
+| Merge the branch into main and bump to 1.2.6 (monitor, CLI, entrypoint, CHANGELOG) | `grep -rn 1.2.5` finds historical references only |
+| Run `./scripts/warden-cli.sh build --pull` on Windows | Build passes; record codex/claude/aider versions |
+| Exercise the real agent path: `warden-cli.sh run <ws> codex -- exec ...` + read the honeypot | Agent responds and honeypot → exit 99 |
+| Run `./scripts/verify-isolation.sh` on Docker Desktop | A–L pass with exit 0, `enforced=4/7`, **3b2 passes** (first detection of Docker Desktop DNS) |
+| Add a new quote to `docs/VERIFICATION.md` from one run | Check each line with a script |
+| Create tag `v1.2.6` + release + superseded note on v1.2.5 | CI passes on the tag; read the release back to verify |
+| Delete temporary branches `kata-probe`, `verify-s12` | `git ls-remote --heads origin` returns neither branch |
 
 ---
 
-## Phase 2 — ความซื่อตรงของรายงาน
+## Phase 2 — Report Integrity
 
-**#2 และ #3 เสร็จบน branch แล้ว (2026-09-29, ผู้ใช้เลือกทางแก้):** commit 7a5f491; CI บน image จริง run 36500312536 เขียวทั้ง 4 job (รวม E10); negative run 36500312493: CLI เดิม -> `FAIL phase E10: rc=99 reports=0`. ออกพร้อม v1.2.6 (Phase 1). #1 ยังต้องตัดสินใจ
+**#2 and #3 completed on the branch (2026-09-29, owner selected the fix):** commit 7a5f491; CI on the real image, run 36500312536, passed all four jobs (including E10); negative run 36500312493: old CLI -> `FAIL phase E10: rc=99 reports=0`. Shipped with v1.2.6 (Phase 1). #1 still needs a decision.
 
-**#1 เสร็จบน branch แล้ว (2026-10-08, session 13, ผู้ใช้เลือกทางแก้):** drill E11 ออกใน v1.2.7
+**#1 completed on the branch (2026-10-08, session 13, owner selected the fix):** drill E11 shipped in v1.2.7.
 
-### รายการเดิม
+### Original Items
 
-สองข้อนี้เป็นรูปแบบบั๊กประจำ ("บอกว่าทำงานทั้งที่ไม่ได้ทำ") แต่การแก้จะเปลี่ยนข้อความที่ผู้ใช้เห็น
-จึงต้องให้ผู้ใช้ตัดสินใจก่อน (ถามด้วย AskUserQuestion พร้อมหลักฐาน)
+These issues follow the recurring bug pattern ("claims to work when it does not"), but fixing them changes user-visible wording, so the owner must decide first (ask with AskUserQuestion and provide evidence).
 
-1. **CLI เชื่อรายงานที่โผล่มาระหว่าง session** — agent เขียน `WARDEN_SECURITY_INCIDENT.json` เองแล้ว
-   `kill -USR1 1` ได้ พาดหัวว่า "the canary tripwire terminated this sandbox" ข้อเสนอ: พาดหัวแบบนั้น
-   เฉพาะเมื่อ sentinel ยืนยัน ที่เหลือบอกว่า "unconfirmed (written inside the agent's reach)"
-   **เสร็จเมื่อ:** drill ใหม่ (เขียนก่อน, FAIL บนโค้ดเดิม) ผ่าน และ E7 ยังผ่าน
-2. **probe ที่ตอบ "unknown" ถูกนับเป็น enforced** — ถ้า monitor เขียนไดเรกทอรีไม่ได้ มันไม่รู้ว่า
-   inotify ส่ง event หรือไม่ แต่ยังนับ path นั้นใน `enforced=N/M` ข้อเสนอ: นับเป็น `unverified`
-   **เกิดจริงแล้ว** (run 36369383799): sentinel บน workspace 0755 พิมพ์
-   `unknown : /workspace (ext4) - could not probe (not writable?)` แล้วยังนับ 5/5
-   **เสร็จเมื่อ:** มีการวัดทั้งสองทาง และ CI (`enforced=7/7`) ยังสอดคล้อง
-3. **ไม่มี incident report เลยเมื่อ sentinel ชนะ race บน Linux** (run 36369383799, 36368859278) —
-   sentinel (root ไม่มี `CAP_DAC_OVERRIDE`) เขียนลง workspace 0755 ไม่ได้ 6/6 ครั้ง ถ้ามันฆ่า inline
-   monitor ก่อน inline เขียน report จะไม่เหลือ report เลย และ CLI พิมพ์ "possibly forged termination"
-   ทั้งที่มีบรรทัด "Confirmed by the sentinel" ข้อเสนอ: (ก) CLI ฝั่ง host เขียน record จาก log ของ
-   sentinel ลง workspace เอง (host มีสิทธิ์ และ log นั้นเป็นแหล่งเดียวที่ agent ปลอมไม่ได้) (ข) CLI ไม่พิมพ์
-   "possibly forged" เมื่อ sentinel ยืนยัน **เสร็จเมื่อ:** drill บน workspace 0755 ที่บังคับให้ sentinel ชนะ
-   FAIL บนโค้ดเดิม แล้ว PASS
+1. **The CLI trusts a report created during the session** — the agent can write `WARDEN_SECURITY_INCIDENT.json` itself and then run `kill -USR1 1`, producing the headline "the canary tripwire terminated this sandbox." Proposal: use that headline only when the sentinel confirms it; otherwise say "unconfirmed (written inside the agent's reach)."
+   **Complete when:** a new drill (written first and failing on the old code) passes, and E7 still passes.
+2. **A probe returning "unknown" is counted as enforced** — if the monitor cannot write to a directory, it cannot tell whether inotify delivered an event, but the path is still counted in `enforced=N/M`. Proposal: count it as `unverified`.
+   **Observed** (run 36369383799): a sentinel on a 0755 workspace printed `unknown : /workspace (ext4) - could not probe (not writable?)` and still counted 5/5.
+   **Complete when:** both paths are measured and CI (`enforced=7/7`) remains consistent.
+3. **No incident report when the sentinel wins a race on Linux** (runs 36369383799, 36368859278) — the sentinel (root without `CAP_DAC_OVERRIDE`) failed to write to a 0755 workspace in 6/6 attempts. If it kills the inline monitor before that monitor writes a report, no report remains, and the CLI says "possibly forged termination" despite a "Confirmed by the sentinel" line.
+   Proposals: (a) have the host-side CLI write a record from the sentinel log into the workspace (the host has permission, and that log is the only source the agent cannot forge); (b) do not print "possibly forged" when the sentinel confirms the event.
+   **Complete when:** a drill on a 0755 workspace forces the sentinel to win, fails on the old code, and passes after the fix.
 
 ---
 
 ## Phase 3 — Kata Containers
 
-**เสร็จ 2026-10-08 (session 13):** หาสาเหตุ phase I ค้างเจอ (stdin เป็น pipe ที่ไม่มีวันปิด, แก้ใน entrypoint, drill E12) ชุดทดสอบทั้งชุดผ่านใต้ Kata และผู้ใช้เลือกประกาศรองรับแบบมีข้อจำกัด + CI job `Kata Containers drills` (v1.2.7)
+**Completed 2026-10-08 (session 13):** Found the cause of the phase I hang (stdin was a pipe that never closed; fixed in the entrypoint with drill E12). The full suite passed under Kata, and the owner chose to declare support with limitations and add the `Kata Containers drills` CI job (v1.2.7).
 
-**สถานะ:** วัดแล้วบางส่วน (Kata 4.2.0 บน runner, `.ai/kata-probe.yml`): session ใช้ได้, sentinel บอก
-`NOT armed` อย่างซื่อตรง, breach → 99 ที่ยังเหลือ:
+**Status:** Partially measured (Kata 4.2.0 on a runner, `.ai/kata-probe.yml`): sessions work, the sentinel honestly reports
+`NOT armed`, and a breach → 99. Remaining work:
 
-| ขั้น | เสร็จเมื่อ |
+| Step | Complete When |
 |---|---|
-| อ่านผล probe P1–P4 (DNS, `--pid`, inotify ข้าม container, pids) | ตารางใน THREAT_MODEL §4.1 แบบเดียวกับ gVisor |
-| หาสาเหตุที่ suite ค้างใน phase I (aider-local) ใต้ Kata | รู้ว่าคำสั่งไหนค้าง และมี timeout |
-| ตัดสินใจ: ประกาศรองรับ Kata แบบมีข้อจำกัด หรือไม่ | บันทึกใน HANDOFF "Decided" |
+| Review probe results P1–P4 (DNS, `--pid`, cross-container inotify, pids) | Table in THREAT_MODEL §4.1, matching the gVisor format |
+| Find why the suite hangs in phase I (`aider-local`) under Kata | Identify the hanging command and add a timeout |
+| Decide whether to declare Kata support with limitations | Record the decision in HANDOFF under "Decided" |
 
-ข้อควรระวัง: ใน workflow ใช้ `rc=0; cmd || rc=$?` (steps รัน `bash -e`) และ `docker build -q` ให้ log สั้น
-
----
-
-## Phase 4 — โมเดลที่เทรนเอง (รอผู้ใช้)
-
-ขึ้นกับ GGUF จาก Colab (lab notebook) — ฝั่ง AI Warden เสร็จแล้ว (offline `aider-local`, GPU พิสูจน์ได้)
-**เสร็จเมื่อ:** `WARDEN_MODEL_GPU=1 WARDEN_MODEL_MANIFEST=<manifest> ./scripts/warden-cli.sh run <ws> aider-local`
-แก้งานจริงได้ และเทียบคำตอบกับ base model ใน `outputs/qwen-base/`
+Note: In the workflow, use `rc=0; cmd || rc=$?` (steps run under `bash -e`) and `docker build -q` to keep logs short.
 
 ---
 
-## Phase 5 — ไอเดียที่ยังต้องตัดสินใจ (ต่ำ)
+## Phase 4 — Custom-Trained Model (Waiting on Owner)
 
-- **witness แบบตรวจจับอย่างเดียวใต้ gVisor** — sentinel แบบ runc ข้าง agent ที่เป็น runsc ได้ยินการอ่าน canary
-  แต่หยุดไม่ได้ ได้บันทึกที่ agent ปลอมไม่ได้กลับมา แลกกับการให้ sentinel อยู่นอกขอบ gVisor
-- **mount guard สำหรับ `/media/<user>/<label>`** (udisks) — ต้องใช้ heuristic ว่าเป็น mountpoint หรือไม่
-- **egress เข้มขึ้น** — SNI peek-and-splice (ต้องใช้ squid ที่ build กับ OpenSSL) ยังเป็นการตัดสินใจเรื่อง §3.1
+Depends on a GGUF from Colab (lab notebook) — the AI Warden side is complete (offline `aider-local`; GPU behavior has been verified).
+**Complete when:** `WARDEN_MODEL_GPU=1 WARDEN_MODEL_MANIFEST=<manifest> ./scripts/warden-cli.sh run <ws> aider-local`
+can solve a real task and its answer can be compared with the base model in `outputs/qwen-base/`.
 
 ---
 
-## วิธีใช้ไฟล์นี้
+## Phase 5 — Ideas Requiring a Decision (Low Priority)
 
-- เริ่ม session: ดู phase แรกที่ยังไม่เสร็จ แล้วตรวจกับ HANDOFF Next steps (ถ้าขัดกัน HANDOFF ชนะ แล้วแก้ไฟล์นี้)
-- จบ phase: ขีดทับด้วยวันที่ + run id ที่พิสูจน์ ไม่ลบ เพื่อให้เห็นประวัติ
+- **Detection-only witness under gVisor** — a runc sentinel beside a runsc agent can observe a canary read but cannot stop it. It would return a record the agent cannot forge, at the cost of keeping the sentinel outside gVisor's boundary.
+- **Mount guard for `/media/<user>/<label>`** (udisks) — requires a heuristic to determine whether a path is a mount point.
+- **Stricter egress** — SNI peek-and-splice (requires Squid built with OpenSSL) remains a decision for §3.1.
+
+---
+
+## How to Use This File
+
+- At session start: Find the first incomplete phase and compare it with HANDOFF Next steps (HANDOFF takes precedence; update this file if they disagree).
+- At phase completion: Mark it with the date and proving run ID; do not delete it, so the history remains visible.

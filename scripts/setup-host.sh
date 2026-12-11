@@ -8,6 +8,11 @@
 # =============================================================================
 set -euo pipefail
 
+# Drain piped input fully so pipefail does not mistake grep's early match for SIGPIPE.
+grep_quiet() {
+    command grep "$@" >/dev/null
+}
+
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 readonly SCRIPT_DIR
 PROJECT_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
@@ -103,20 +108,20 @@ esac
 # =============================================================================
 head1 "2. Host posture"
 
-if docker info --format '{{.SecurityOptions}}' 2>/dev/null | grep -q 'rootless'; then
+if docker info --format '{{.SecurityOptions}}' 2>/dev/null | grep_quiet 'rootless'; then
     pass "rootless Docker - the strongest host posture for this workload"
 else
     note "rootful Docker. That is fine, but remember: a container escape becomes host root."
     note "Rootless mode (https://docs.docker.com/engine/security/rootless/) removes that step."
 fi
 
-if docker info --format '{{.SecurityOptions}}' 2>/dev/null | grep -q 'seccomp'; then
+if docker info --format '{{.SecurityOptions}}' 2>/dev/null | grep_quiet 'seccomp'; then
     pass "seccomp profile active"
 else
     warn "seccomp does not appear to be active on this engine"
 fi
 
-if docker info --format '{{.SecurityOptions}}' 2>/dev/null | grep -qE 'apparmor|selinux'; then
+if docker info --format '{{.SecurityOptions}}' 2>/dev/null | grep_quiet -E 'apparmor|selinux'; then
     pass "a mandatory access control system (AppArmor/SELinux) is active"
 else
     note "no AppArmor/SELinux reported (normal on Docker Desktop)"

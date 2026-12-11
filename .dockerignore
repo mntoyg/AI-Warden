@@ -8,5 +8,5 @@ docs
 .env
 .env.local
 .ai
-# warden-model-lab is a separate repo of weights/data (~2.7 GB); never build context
+# Separate repository containing local model data; never include it in build contexts.
 warden-model-lab

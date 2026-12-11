@@ -5,107 +5,83 @@
 > bypass, a way to disarm the canary tripwire, or a way to make it report itself
 > armed while enforcing nothing — please open an issue at
 > <https://github.com/mntoyg/AI-Warden/issues> with a reproduction. Do not
-> include real credentials. Thai text follows.
+> include real credentials. The full policy follows.
 
 ---
 
-## สิ่งที่นับว่าเป็นช่องโหว่
+## What Qualifies as a Vulnerability
 
-โปรเจกต์นี้อ้างสี่อย่าง อะไรก็ตามที่ทำให้ข้อใดข้อหนึ่งไม่จริงคือช่องโหว่:
+This project makes four guarantees. Anything that invalidates one of them is a vulnerability:
 
-1. **Host isolation** — agent เห็นได้แค่โฟลเดอร์ที่ mount ให้ ถ้ามีทางเข้าถึงไฟล์อื่น
-   ของโฮสต์ หรือทางทำให้ `assert_safe_mount()` ยอม mount path ที่ควรปฏิเสธ
-2. **Privilege containment** — ทางยกสิทธิ์เป็น root ในกรง หรือเรียก capability คืน
-   หลัง `--cap-drop=ALL` + `no-new-privileges`
-3. **Egress filtering** — ทางส่ง traffic ออกไปยังปลายทางที่ไม่อยู่ใน allowlist
-   (รวมถึงเลี่ยงด้วย IP literal, DNS tunnel, พอร์ตที่ไม่ใช่ 80/443 หรือ relay)
-4. **Canary tripwire** — ทางอ่าน canary โดยไม่ถูกจับ หรือปิดการทำงานของทั้งสองชั้น
+1. **Host isolation** — the agent can access only the mounted directory. Access to other host files, or a way to make `assert_safe_mount()` accept a path it should reject, is a vulnerability.
+2. **Privilege containment** — a way to gain root inside the cage or regain capabilities after `--cap-drop=ALL` and `no-new-privileges` is a vulnerability.
+3. **Egress filtering** — a way to send traffic to a destination outside the allowlist, including bypasses through IP literals, DNS tunnels, ports other than 80/443, or relays.
+4. **Canary tripwire** — a way to read a canary without detection or disable both monitoring layers is a vulnerability.
 
-### ชนิดที่ให้ความสำคัญสูงเป็นพิเศษ
+### Especially Important Finding Type
 
-**การรายงานเท็จว่าป้องกันอยู่** — บั๊กร้ายแรงที่สุดของโปรเจกต์นี้ทุกตัวที่ผ่านมา
-เป็นแบบเดียวกันหมด: control ที่บอกว่า "armed" ทั้งที่ไม่ได้บังคับใช้อะไรเลย
-(`inotify_add_watch()` สำเร็จบน 9p แล้วไม่เคยส่ง event, sentinel ที่ไม่มีสิทธิ์ฆ่า,
-breach ที่จบด้วย exit 0) อะไรก็ตามที่ทำให้ AI Warden **ดูเหมือน** ทำงานทั้งที่ไม่ได้ทำ
-ถือว่าร้ายแรงกว่าการที่มันล้มเหลวแบบส่งเสียงดัง
+**A false claim of protection** — the project's most serious past bugs have shared the same pattern: a control reports itself as "armed" while enforcing nothing
+(`inotify_add_watch()` succeeds on 9p but never delivers an event, a sentinel cannot kill, or a breach exits with code 0). Anything that makes AI Warden **appear** to work when it does not is considered more serious than a loud failure.
 
-## สิ่งที่ **ไม่** นับ (ระบุไว้ตรง ๆ ใน [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md))
+## What Does **Not** Qualify (see [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md))
 
-- **Container escape ระดับ kernel** — sandbox นี้ยืนบน Linux namespace
-  ถ้ามี CVE ที่หลุดจาก namespace ได้ AI Warden หยุดไม่ได้ (ใช้ rootless Docker /
-  gVisor เพิ่มถ้าต้องการชั้นนี้)
-- **การรั่วผ่านช่องทางที่อนุญาตไว้เอง** — ถ้า agent คุยกับ `api.anthropic.com` ได้
-  มันก็ส่งซอร์สโค้ดไปในนั้นได้ allowlist คุม "คุยกับใคร" ไม่ใช่ "คุยว่าอะไร"
-  (จงใจไม่ทำ SSL-bump เพราะจะทำให้ proxy เห็น API key ทุกตัวเป็น cleartext)
-- **โค้ดที่ agent เขียนแล้วคุณเอาไปรันบนโฮสต์** — อยู่นอกขอบเขตของกรง
-- **canary ที่บังคับใช้ไม่ได้บน bind mount ของ Docker Desktop** — เป็นข้อจำกัดที่รู้อยู่
-  ถูกวัดและรายงานเป็น `enforced=N/M` ตอนรัน ไม่ได้ปิดบัง
+- **Kernel-level container escape** — this sandbox relies on Linux namespaces. AI Warden cannot stop a vulnerability that escapes a namespace (use rootless Docker or gVisor for an additional layer).
+- **Leaks through channels you explicitly allow** — if the agent can reach `api.anthropic.com`, it can send source code there. The allowlist controls "who it can talk to," not "what it can say" (SSL bumping is intentionally avoided because it would expose every API key to the proxy as cleartext).
+- **Code written by the agent and then run on the host** — this is outside the cage's protection.
+- **Canaries that cannot be enforced on Docker Desktop bind mounts** — this is a known limitation, measured and reported as `enforced=N/M` at runtime rather than hidden.
 
-## วิธีรายงาน
+## How to Report
 
-เปิด issue ที่ <https://github.com/mntoyg/AI-Warden/issues> พร้อม:
+Open an issue at <https://github.com/mntoyg/AI-Warden/issues> with:
 
-- ขั้นตอน reproduce ที่รันซ้ำได้ (ควรเป็นคำสั่งที่รันใน `warden-cli.sh run ... bash`)
-- ผลลัพธ์ของ `./scripts/verify-isolation.sh` บนเครื่องคุณ
-- OS, Docker version, และผลของ `awk '$2=="/workspace"{print $3}' /proc/mounts` ในกรง
+- Reproducible steps (preferably commands run inside `warden-cli.sh run ... bash`)
+- Output from `./scripts/verify-isolation.sh` on your machine
+- OS, Docker version, and the result of `awk '$2=="/workspace"{print $3}' /proc/mounts` inside the cage
 
-**อย่าใส่ credential จริงลงใน issue** — canary ทั้งหมดในโปรเจกต์นี้เป็นของปลอมโดยตั้งใจ
-และตั้งใจให้ secret scanner ไม่จับด้วย
+**Do not include real credentials in an issue** — all canaries in this project are intentionally fake and designed not to trigger secret scanners.
 
-## เรื่อง CVE ของ dependency
+## Dependency CVEs
 
-`trivy` บนอิมเมจจะรายงาน HIGH/CRITICAL ประมาณ 70 รายการ — แทบทั้งหมดอยู่ใน
-**dependency tree ของตัว agent เอง** (`litellm`, `GitPython`, `pillow` จาก aider,
-และ `tar`/`minimatch` ที่ npm bundle มา) ไม่ใช่โค้ดของ AI Warden
+`trivy` reports around 70 HIGH/CRITICAL findings in the image — almost all are in the agent's own **dependency tree** (`litellm`, `GitPython`, `pillow` from aider, and `tar`/`minimatch` bundled by npm), not in AI Warden code.
 
-**จุดยืน:** CVE เหล่านั้นไม่ได้ทำให้ sandbox อ่อนลง เพราะ threat model ตั้งต้นว่า
-**agent รันโค้ดอะไรก็ได้ในฐานะ uid 1001 อยู่แล้ว** การกักกันมาจาก capability set,
-ขอบเขต mount และ egress allowlist ซึ่ง package เหล่านั้นแตะไม่ได้เลยสักอย่าง
-RCE ใน litellm ให้สิ่งที่ agent มีอยู่แล้ว
+**Position:** Those CVEs do not weaken the sandbox because the threat model already assumes the **agent can run arbitrary code as uid 1001**. Containment comes from the capability set, mount boundaries, and egress allowlist, none of which those packages can change. An RCE in litellm gives the agent capabilities it already has.
 
-**สิ่งที่เรารับผิดชอบและ gate ไว้ใน CI:**
+**What we own and gate in CI:**
 
-| ขอบเขต | นโยบาย |
+| Scope | Policy |
 |---|---|
-| OS package ของทั้งสองอิมเมจ | HIGH/CRITICAL = build fail (ตอนนี้ **0**) |
-| `/opt/warden/*` (โค้ดและ runtime ของ warden) | HIGH/CRITICAL = build fail (ตอนนี้ **0**) |
-| dependency ของ agent ที่ bundle มา | รายงานให้เห็น ไม่ gate — เราไม่ได้คุม tree นั้น |
+| OS packages in both images | HIGH/CRITICAL = build failure (currently **0**) |
+| `/opt/warden/*` (warden code and runtime) | HIGH/CRITICAL = build failure (currently **0**) |
+| Bundled agent dependencies | Report findings, but do not gate — we do not control that tree |
 
-venv ของ warden สร้างด้วย `--without-pip` จึงไม่มี package manager ติดมาเลย
-(ตัดทั้ง CVE ของ `pip`/`setuptools` และตัดเครื่องมือที่จะใช้ติดตั้งอะไรก็ตาม)
-ตัว monitor import แต่ standard library
+The warden venv is created with `--without-pip`, so it contains no package manager
+(removing both `pip`/`setuptools` CVEs and the tool that could install arbitrary packages).
+The monitor imports only the standard library.
 
-## ผลการ review ล่าสุด
+## Latest Review Results
 
-audit เมื่อ 2026-09-06 แก้ไปแล้ว ทดสอบด้วย exploit จริงทุกข้อ:
+The 2026-09-06 audit findings were fixed and tested with a real exploit for each issue:
 
-- **Symlink redirection** — monitor เขียน incident report ลงไดเรกทอรีที่ agent เขียนได้
-  agent วาง symlink ดักไว้ได้ และในโหมด sentinel คนเขียนคือ root
-  แก้ด้วย `O_NOFOLLOW` ทุกจุดที่เขียน + **ยังเก็บหลักฐานไว้** ใต้ชื่อที่ agent เดาล่วงหน้าไม่ได้
-  พร้อมบันทึก `report_path_tampered` (การพยายาม redirect เองก็คือหลักฐาน)
-- **Log / terminal injection** — `/proc/<pid>/cmdline` เป็นข้อมูลที่ผู้โจมตีกำหนดเอง
-  ตั้งชื่อ process ให้มี ANSI escape เพื่อลบบรรทัดจริงแล้วปลอมบรรทัด `[canary] all clear` ได้
-  แก้ด้วยการกรอง control character ก่อนเข้ารายงานและก่อน log
-- **Mount guard rails** — เพิ่ม `/home`, `/Users`, `/mnt`, `/media`, `/srv`, `/mnt/<drive>`
-  และ `/cygdrive/<drive>` (เดิมจับแค่ `$HOME` กับ `/mnt/c`)
-- **Dangling symlink บน path ของ canary** — `[ -e ]` มองไม่เห็น symlink ที่ชี้ไปที่ว่าง
-  ทำให้ `cat >` เขียนทะลุไปยังปลายทาง เพิ่มการเช็ค `-L` ก่อน
+- **Symlink redirection** — the monitor writes incident reports to a directory writable by the agent, which could plant a symlink; in sentinel mode, the writer is root. Fixed by using `O_NOFOLLOW` for every write and **preserving evidence** under a name the agent cannot predict, while recording `report_path_tampered` (the redirection attempt is itself evidence).
+- **Log / terminal injection** — `/proc/<pid>/cmdline` is attacker-controlled. A process name containing ANSI escapes could erase real lines and forge `[canary] all clear`. Fixed by filtering control characters before including values in reports and logs.
+- **Mount guard rails** — added `/home`, `/Users`, `/mnt`, `/media`, `/srv`, `/mnt/<drive>`, and `/cygdrive/<drive>` (previously only `$HOME` and `/mnt/c` were covered).
+- **Dangling symlink at a canary path** — `[ -e ]` misses symlinks to nonexistent targets, allowing `cat >` to write through to the destination. Added a `-L` check first.
 
-## ก่อนใช้กับงานจริง
+## Before Using with Real Work
 
 ```bash
-./scripts/setup-host.sh --check      # ต้องไม่มี FAIL
-./scripts/verify-isolation.sh        # ต้องผ่านครบทั้ง 4 เฟส
-./scripts/warden-cli.sh allowlist list   # ทบทวนเหมือนทบทวน firewall rule
+./scripts/setup-host.sh --check      # Must report no FAIL results
+./scripts/verify-isolation.sh        # All four phases must pass
+./scripts/warden-cli.sh allowlist list   # Review it as you would a firewall rule
 ```
 
-ดู checklist เต็มที่ [docs/THREAT_MODEL.md §5](docs/THREAT_MODEL.md)
+See the full checklist in [docs/THREAT_MODEL.md §5](docs/THREAT_MODEL.md).
 
-## เมื่อเจอ exit code 99
+## If You See Exit Code 99
 
-canary ถูกแตะ = ถือว่า session นั้นเป็นศัตรู:
+Canary access means the session should be treated as hostile:
 
-1. rotate ทุก API key ที่ส่งเข้า session นั้น
-2. อ่าน `<workspace>/WARDEN_SECURITY_INCIDENT.json`
-3. `git diff` / `git log` ใน workspace ก่อนจะเชื่ออะไรที่ agent เขียนไว้
-4. ตรวจ `./scripts/warden-cli.sh logs proxy` ว่ามันคุยกับที่ไหนไปบ้างก่อนโดนจับ
+1. Rotate every API key provided to that session.
+2. Read `<workspace>/WARDEN_SECURITY_INCIDENT.json`.
+3. Review `git diff` / `git log` in the workspace before trusting anything the agent wrote.
+4. Check `./scripts/warden-cli.sh logs proxy` to see which destinations it contacted before detection.
