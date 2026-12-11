@@ -575,6 +575,7 @@ ai-warden/
 │   ├── THREAT_MODEL.md
 │   ├── VERIFICATION.md
 │   └── DEMO.md                  # demo runbook
+├── warden-model-lab/            # separate repository for model data; training code stays in notebook/
 └── workspaces/
     └── default/                 # the project that gets mounted into the sandbox
 ```

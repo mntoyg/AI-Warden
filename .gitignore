@@ -13,6 +13,10 @@ workspaces/*
 workspaces/default/*
 !workspaces/default/.gitkeep
 
+# ---- warden-model-lab: separate nested repository -------------------------
+# Keep model data outside the outer Git index.
+/warden-model-lab/
+
 # ---- Runtime artefacts ----------------------------------------------------
 logs/
 *.log
