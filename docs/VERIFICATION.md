@@ -265,10 +265,15 @@ may contain a NUL byte, causing `docker logs` to return nothing new even while s
 If it says `DEAD`, run `./scripts/warden-cli.sh up` — it recreates the proxy (if no sandbox is using it)
 and verify again. `run` does this automatically (suite phase H).
 
-Phase H's corruption fixture mounts the Docker daemon's json log file into a helper container. On WSL2 with
-Docker Desktop, that daemon-managed file may not be exposed through bind mounts. In that case the suite reports
-`SKIP` only after a read-only probe cannot access the exact log file; Linux CI continues to run the full
-corruption and recovery drill. A skipped phase is unverified on that host.
+Phase H must corrupt the Docker daemon's actual json log file, then prove that `up` refuses to recreate the
+proxy while a sandbox uses it and recreates it once the sandbox is gone. On WSL2 with Docker Desktop, the
+daemon log is stored under `/mnt/docker-desktop-disk/data/docker`, while Docker reports it as
+`/var/lib/docker/...`. The suite validates the Docker root, container ID and log filename, then uses a
+read-only `docker.exe run --mount` probe and the corresponding Docker Desktop path to verify access to the
+exact file before corruption. Phase H runs before Docker-heavy phases because Windows process interop may
+fail later in the same WSL shell. H1 and H2 then exercise the real daemon log. If the exact file cannot be
+mounted, Phase H reports `SKIP`; other probe errors fail the phase. Linux CI continues to run the full
+corruption and recovery drill.
 
 ### 1.4 Canary tripwire
 
