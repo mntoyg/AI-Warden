@@ -4,7 +4,13 @@
 > **Reality beats this file.** If git, CI or the running system disagree with it,
 > the system is right — fix this file in your first commit and say so.
 
-- **Last updated:** 2026-11-16 (session 18, Windows box)
+- **Last updated:** 2026-12-10 (CI/CD scale task)
+- **Current verified reality (2026-12-10):** PR #12 merged to `main` as
+  `237c0abfb97cb2942f0d308c37a1dec268a65d90`; post-merge GitHub Actions run
+  `48525883374` passed all six jobs. The local checkout remains on `ci-alarm` at
+  `98c27e51aed3c95a4d056a2480555c6b4eb74c15`; do not treat that branch ref as `main`.
+  The selected next step is incremental CI scaling: cancel superseded runs only
+  for the same pull request, while preserving every full security/runtime drill.
 - **🔴 Read this first if you are new:** this file was **stale by a month** at the start of session 17 -
   it was last written on 2026-10-10 and knew nothing about (a) the eight "how to use" video commits that
   were already on `main`, nor (b) **three weeks of red CI**. Both are written up below. The lesson is the
@@ -48,22 +54,24 @@ Pick the top unchecked item unless the user asks for something else. Each has a
 reason; if the reason no longer holds, delete the item instead of doing it.
 `.ai/ROADMAP.md` (English translation of session 12) gives the phase view; this list wins where they differ.
 
-**Owner-directed task (2026-12-08):** CI fix + targeted shell refactor is on `ci-alarm` at
-`e798b4b`; [PR run 48033102389](https://github.com/mntoyg/AI-Warden/actions/runs/48033102389)
-passed all five jobs (static, CVE, ext4, gVisor, Kata). It fixes ShellCheck SC2337 on 75
-`grep -q` pipeline callsites and replaces the gVisor `dmesg` probe with a running-container
-runtime assertion matching phase F. PR #12 remains open; `main` is still on the old revision
-until the owner decides whether to merge. Local Bash/Docker are blocked by this host sandbox.
-The detailed state and next owner decision are in [`TASK.md`](../TASK.md). The earlier Codex
-workflow proposal remains in [`ARCHITECTURE.md`](../ARCHITECTURE.md).
+**Owner-directed task (2026-12-10):** PR #12 merged to `main` at
+`237c0abfb97cb2942f0d308c37a1dec268a65d90`; post-merge run
+[48525883374](https://github.com/mntoyg/AI-Warden/actions/runs/48525883374) passed all six
+jobs (static, CVE, ext4, gVisor, Kata, and CI alarm). The owner selected incremental CI
+scaling and confirmed SE 01 means Engineer. First slice: PR-only concurrency; keep every
+verification job on every PR. Do not add path filters, caching, or reusable workflows in
+this slice. Local Bash is blocked by `E_ACCESSDENIED` and Docker Desktop is unavailable.
+Detailed task tracking is in the local, untracked `TASK.md`; it is not present on `main`.
 
 0. **The CI alarm is built - watch it ring for real.** Session 18 built the `alarm` job and
-   `scripts/ci-status.sh` (see the Status row). What is still unproven: (a) a real `schedule` event - read
-   `./scripts/ci-status.sh` after Monday 2026-11-23 06:00 UTC and see C2/C3 name that run; (b) the
-   skipped/cancelled path. If the 11-16 cron never shows up, C2 goes red on its own after 8 days - check the
-   Actions tab for "scheduled workflows disabled". **Expect more upstream CLI drift:** the image is rebuilt from
-   floating npm/Debian versions by design, so the weekly job WILL keep finding vendor changes. That is the gate
-   doing its job - and now it rings.
+   `scripts/ci-status.sh` (see the Status row). The last pre-merge schedule baseline was failed
+   run [47895109093](https://github.com/mntoyg/AI-Warden/actions/runs/47895109093) on 2026-12-07;
+   PR #12 merged on 2026-12-10. The first post-merge scheduled run is due Monday 2026-12-14
+   at 06:00 UTC. Until it runs and C2/C3 recognize it, the post-merge schedule path remains
+   **UNVERIFIED**. Also still unproven: the skipped/cancelled path. If the scheduled run does
+   not appear, check the Actions tab for "scheduled workflows disabled". **Expect more upstream
+   CLI drift:** the image is rebuilt from floating npm/Debian versions by design, so the weekly
+   job WILL keep finding vendor changes. That is the gate doing its job - and now it rings.
 1. **The "how to use" video — rehearsed, scripted, NOT recorded** (user's priority #2 as of
    2026-11-11). Everything needed is already on `main` (the eight untagged commits of 2026-10-10):
    `docs/DEMO.md` §0 (6-shot list with measured timings), §0.4 (the GitHub shot - clone/fetch work in

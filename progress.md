@@ -316,3 +316,7 @@ The first PR #9 run made the ext4 job red: `--ulimit nproc=64` with uid 1001 on 
   not fine-tuned since Sep 26; no `manifest/` and no new files from October).
 - Remaining item in Next steps #0: **detect-only runc witness under Kata** (still an "idea; decide first").
 - New-chat prompt: [`.ai/NEXT_PROMPT.md`](.ai/NEXT_PROMPT.md) **v21**
+
+2026-12-10 17:52 ICT | SE 01 | Incremental CI scaling: PR-only concurrency | PARTIAL | Added workflow-level concurrency keyed by workflow, event name, and PR number/run ID; only pull_request runs may cancel, while each other event uses its unique run ID. Preserved triggers, five verification jobs, alarm, and permissions. Corrected active handoff/task state after PR #12 merged. | verified: PyYAML BaseLoader policy/trigger/job/alarm assertions -> PASS; `git diff --check` -> PASS; GitHub Actions run 48525883374 (baseline before this patch) -> 6/6 PASS | next: SAE read-only review, PM evidence check; live cancellation behavior UNVERIFIED until an authorized push
+
+2026-12-10 18:00 ICT | PM | Review of incremental PR concurrency slice | PARTIAL | SAE design review and PM evidence checks passed; local TASK.md updated to await owner publishing authorization. | verified: review against `.github/workflows/ci.yml`, `.ai/HANDOFF.md`, and local `TASK.md` -> PASS; live concurrency behavior remains UNVERIFIED | next: owner decision on whether to publish by commit/push
