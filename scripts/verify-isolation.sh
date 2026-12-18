@@ -69,7 +69,6 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 readonly SCRIPT_DIR
 PROJECT_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
 readonly PROJECT_ROOT
-
 export MSYS_NO_PATHCONV=1
 export MSYS2_ARG_CONV_EXCL='*'
 
@@ -156,6 +155,191 @@ cleanup() {
     fi
 }
 trap cleanup EXIT
+
+PHASE_H_RAN_EARLY=0
+run_phase_h() {
+# =============================================================================
+printf '\n%s================= PHASE H: egress audit trail ====================%s\n' "$C_BOLD" "$C_RESET"
+# =============================================================================
+# `docker logs warden-egress-proxy` is the egress audit trail. An unclean Docker
+# shutdown can leave NUL bytes in the proxy's json log file; from then on
+# `docker logs` silently returns nothing new while squid keeps writing (found
+# 2026-09-26: this box's trail had been empty for 10 days - 519 NULs after
+# 2026-09-16 16:01 UTC). `docker restart` does not help; the file survives it.
+# `warden-cli.sh up` must prove the trail is live, recreate the proxy when it is
+# not, and refuse - not recreate - while sandboxes are using the proxy.
+info "a silently dead egress audit trail must be detected and healed, never trusted"
+printf '\n'
+
+PROXY_C="warden-egress-proxy"
+# Docker Desktop on WSL2 may not expose the daemon's internal log path through
+# helper-container bind mounts. Probe the exact file before attempting corruption.
+h_wsl2_docker_desktop() {
+    case "$(uname -r 2>/dev/null)" in
+        *microsoft-standard-WSL2*) [ "$(docker info --format '{{.OperatingSystem}}' 2>/dev/null)" = "Docker Desktop" ] ;;
+        *) return 1 ;;
+    esac
+}
+h_desktop_log_path() {
+    local docker_root lp container_id filename expected_id
+    docker_root="$(docker info --format '{{.DockerRootDir}}' 2>/dev/null || true)"
+    if [ "$docker_root" != "/var/lib/docker" ]; then
+        printf 'phase H: unexpected DockerRootDir (%s)\n' "$docker_root" >&2
+        return 2
+    fi
+    lp="$(docker inspect -f '{{.LogPath}}' "$PROXY_C" 2>/dev/null || true)"
+    case "$lp" in
+        /var/lib/docker/containers/*/*-json.log) ;;
+        *) printf 'phase H: unexpected proxy LogPath format\n' >&2; return 2 ;;
+    esac
+    container_id="${lp#/var/lib/docker/containers/}"
+    container_id="${container_id%%/*}"
+    filename="${lp##*/}"
+    case "$container_id" in
+        *[!0123456789abcdef]*|'') printf 'phase H: proxy LogPath has an invalid container ID\n' >&2; return 2 ;;
+    esac
+    if [ "${#container_id}" -ne 64 ] || [ "$filename" != "${container_id}-json.log" ] \
+        || [ "$lp" != "/var/lib/docker/containers/${container_id}/${filename}" ]; then
+        printf 'phase H: proxy LogPath does not match the expected container file\n' >&2
+        return 2
+    fi
+    expected_id="$(docker inspect -f '{{.Id}}' "$PROXY_C" 2>/dev/null || true)"
+    if [ "$container_id" != "$expected_id" ]; then
+        printf 'phase H: LogPath container ID does not match the current proxy\n' >&2
+        return 2
+    fi
+    printf '/mnt/docker-desktop-disk/data/docker/containers/%s/%s\n' "$container_id" "$filename"
+}
+h_log_accessible() {
+    local lp rc
+    if h_wsl2_docker_desktop; then
+        command -v docker.exe >/dev/null 2>&1 || return 2
+        lp="$(h_desktop_log_path)" || return 2
+        docker image inspect "$AGENT_IMAGE" >/dev/null 2>&1 || return 2
+        timeout 30s docker.exe run --rm --user 0:0 --network none \
+            --mount "type=bind,source=$lp,target=/warden-proxy-log,readonly" \
+            --entrypoint sh "$AGENT_IMAGE" -c 'test -f /warden-proxy-log' >/dev/null 2>&1
+        rc=$?
+        case "$rc" in
+            0) return 0 ;;
+            125) return 1 ;;
+            *) return 2 ;;
+        esac
+    fi
+    lp="$(docker inspect -f '{{.LogPath}}' "$PROXY_C" 2>/dev/null || true)"
+    [ -n "$lp" ] || return 2
+    docker image inspect "$AGENT_IMAGE" >/dev/null 2>&1 || return 2
+    docker run --rm --user 0:0 --network none \
+        --mount "type=bind,source=$lp,target=/warden-proxy-log,readonly" \
+        --entrypoint sh "$AGENT_IMAGE" -c 'test -f /warden-proxy-log' >/dev/null 2>&1
+    rc=$?
+    case "$rc" in
+        0) return 0 ;;
+        1|125) return 1 ;;
+        *) return 2 ;;
+    esac
+}
+# Reproduce the corruption: append NULs to the proxy's own json log, as root,
+# from a helper container that can mount the daemon-managed log file.
+h_corrupt() {
+    local lp; lp="$(docker inspect -f '{{.LogPath}}' "$PROXY_C" 2>/dev/null || true)"
+    [ -n "$lp" ] || return 1
+    if h_wsl2_docker_desktop; then
+        command -v docker.exe >/dev/null 2>&1 || return 1
+        lp="$(h_desktop_log_path)" || return 1
+        timeout 30s docker.exe run --rm --user 0:0 --network none \
+            --mount "type=bind,source=$lp,target=/warden-proxy-log" \
+            --entrypoint sh "$AGENT_IMAGE" -c \
+            'head -c 519 /dev/zero >> /warden-proxy-log && printf "\n\n" >> /warden-proxy-log' \
+            >/dev/null 2>&1
+        return $?
+    fi
+    docker run --rm --user 0:0 --network none -v "$(dirname "$lp"):/logdir" \
+        --entrypoint sh "$AGENT_IMAGE" -c \
+        'test -f "/logdir/$1" && head -c 519 /dev/zero >> "/logdir/$1" && printf "\n\n" >> "/logdir/$1"' h "$(basename "$lp")" \
+        >/dev/null 2>&1
+}
+# The trail is live iff a line written to the proxy's stderr comes back from
+# `docker logs`. Written here directly, independent of the CLI under test.
+h_live() {
+    local nonce="verify-h-probe-$$-${RANDOM}${RANDOM}"
+    docker exec "$PROXY_C" sh -c 'printf "[verify] %s\n" "$0" > /proc/1/fd/2' "$nonce" >/dev/null 2>&1 || return 1
+    for _ in 1 2 3 4 5; do
+        if docker logs --since 60s "$PROXY_C" 2>&1 | grep_quiet -F "$nonce"; then return 0; fi
+        sleep 1
+    done
+    return 1
+}
+h_id() { docker inspect -f '{{.Id}}' "$PROXY_C" 2>/dev/null || true; }
+
+h_log_driver="$(docker inspect -f '{{.HostConfig.LogConfig.Type}}' "$PROXY_C" 2>/dev/null)"
+h_log_access_rc=0
+if [ "$h_log_driver" = "json-file" ] && h_wsl2_docker_desktop; then
+    h_log_accessible
+    h_log_access_rc=$?
+fi
+if [ "$h_log_driver" != "json-file" ]; then
+    note "phase H: the proxy does not use the json-file log driver here - drill skipped"
+elif [ "$h_log_access_rc" -eq 1 ]; then
+    note "phase H: skipped on WSL2 with Docker Desktop because the exact daemon log file is inaccessible from the docker-desktop distro"
+elif [ "$h_log_access_rc" -ne 0 ]; then
+    bad "phase H: could not validate access to the proxy daemon log file (rc=${h_log_access_rc})"
+    PHASE_FAILURES=$((PHASE_FAILURES + 1))
+else
+    # H-precondition: the drill's own corruption must actually kill the trail,
+    # or a "healed" verdict below would prove nothing.
+    "${SCRIPT_DIR}/warden-cli.sh" up >/dev/null 2>&1
+    if ! h_corrupt; then
+        bad "phase H: could not corrupt the validated daemon log file"
+        PHASE_FAILURES=$((PHASE_FAILURES + 1))
+    elif h_live; then
+        bad  "phase H: corrupting the proxy log did not break docker logs - the drill has no teeth here"
+        PHASE_FAILURES=$((PHASE_FAILURES + 1))
+    else
+        # H1: sandboxes are using the proxy -> refuse, do not recreate it under them.
+        docker rm -f warden-verify-h-busy >/dev/null 2>&1 || true
+        docker run -d --name warden-verify-h-busy --label ai.warden.role=agent-sandbox \
+            --network none --entrypoint sleep "$AGENT_IMAGE" 120 >/dev/null 2>&1
+        h_id_before="$(h_id)"
+        NO_COLOR=1 "${SCRIPT_DIR}/warden-cli.sh" up >/dev/null 2>&1
+        h1_rc=$?
+        h1_same=0; if [ "$(h_id)" = "$h_id_before" ]; then h1_same=1; fi
+        docker rm -f warden-verify-h-busy >/dev/null 2>&1 || true
+        if [ "$h1_rc" -ne 0 ] && [ "$h1_same" = "1" ]; then
+            good "phase H: with a sandbox running, 'up' refused a dead audit trail (rc=${h1_rc}) and left the proxy alone"
+        else
+            bad  "phase H: with a sandbox running, 'up' accepted a dead audit trail (rc=${h1_rc}, proxy_untouched=${h1_same})"
+            PHASE_FAILURES=$((PHASE_FAILURES + 1))
+        fi
+
+        # H2: nothing running -> recreate the proxy and prove the new trail is live.
+        h_id_before="$(h_id)"
+        NO_COLOR=1 "${SCRIPT_DIR}/warden-cli.sh" up >/dev/null 2>&1
+        h2_rc=$?
+        h2_new=0; if [ -n "$(h_id)" ] && [ "$(h_id)" != "$h_id_before" ]; then h2_new=1; fi
+        h2_live=0; if h_live; then h2_live=1; fi
+        if [ "$h2_rc" -eq 0 ] && [ "$h2_new" = "1" ] && [ "$h2_live" = "1" ]; then
+            good "phase H: 'up' detected the dead audit trail, recreated the proxy, and the new trail is live"
+        else
+            bad  "phase H: dead audit trail not healed (rc=${h2_rc}, recreated=${h2_new}, live=${h2_live})"
+            PHASE_FAILURES=$((PHASE_FAILURES + 1))
+        fi
+    fi
+    # Never leave the suite's host with a dead trail, whatever the verdict.
+    if ! h_live; then
+        docker rm -f "$PROXY_C" >/dev/null 2>&1 || true
+        "${SCRIPT_DIR}/warden-cli.sh" up >/dev/null 2>&1 || true
+    fi
+fi
+
+# =============================================================================
+}
+if case "$(uname -r 2>/dev/null)" in *microsoft-standard-WSL2*) true ;; *) false ;; esac \
+    && [ "$(docker info --format '{{.OperatingSystem}}' 2>/dev/null)" = "Docker Desktop" ]; then
+    run_phase_h
+    PHASE_H_RAN_EARLY=1
+fi
+
 
 # WARDEN_RUNTIME applies to the raw-docker phases A and B too, so a gVisor run
 # puts the self-test and a live breach under gVisor - not quietly under runc
@@ -1171,92 +1355,11 @@ fi
 rmdir "${G_WS}/.secrets" 2>/dev/null || true
 rm -rf "$G_WS" 2>/dev/null || true
 
-# =============================================================================
-printf '\n%s================= PHASE H: egress audit trail ====================%s\n' "$C_BOLD" "$C_RESET"
-# =============================================================================
-# `docker logs warden-egress-proxy` is the egress audit trail. An unclean Docker
-# shutdown can leave NUL bytes in the proxy's json log file; from then on
-# `docker logs` silently returns nothing new while squid keeps writing (found
-# 2026-09-26: this box's trail had been empty for 10 days - 519 NULs after
-# 2026-09-16 16:01 UTC). `docker restart` does not help; the file survives it.
-# `warden-cli.sh up` must prove the trail is live, recreate the proxy when it is
-# not, and refuse - not recreate - while sandboxes are using the proxy.
-info "a silently dead egress audit trail must be detected and healed, never trusted"
-printf '\n'
-
-PROXY_C="warden-egress-proxy"
-# Reproduce the corruption: append NULs to the proxy's own json log, as root,
-# from a helper container that mounts the log directory (works on Docker Desktop,
-# where the path is inside the VM, and on a Linux host alike).
-h_corrupt() {
-    local lp; lp="$(docker inspect -f '{{.LogPath}}' "$PROXY_C" 2>/dev/null || true)"
-    [ -n "$lp" ] || return 1
-    docker run --rm --user 0:0 --network none -v "$(dirname "$lp"):/logdir" \
-        --entrypoint sh "$AGENT_IMAGE" -c \
-        'head -c 519 /dev/zero >> "/logdir/$1" && printf "\n\n" >> "/logdir/$1"' h "$(basename "$lp")" \
-        >/dev/null 2>&1
-}
-# The trail is live iff a line written to the proxy's stderr comes back from
-# `docker logs`. Written here directly, independent of the CLI under test.
-h_live() {
-    local nonce="verify-h-probe-$$-${RANDOM}${RANDOM}"
-    docker exec "$PROXY_C" sh -c 'printf "[verify] %s\n" "$0" > /proc/1/fd/2' "$nonce" >/dev/null 2>&1 || return 1
-    for _ in 1 2 3 4 5; do
-        if docker logs --since 60s "$PROXY_C" 2>&1 | grep_quiet -F "$nonce"; then return 0; fi
-        sleep 1
-    done
-    return 1
-}
-h_id() { docker inspect -f '{{.Id}}' "$PROXY_C" 2>/dev/null || true; }
-
-if [ "$(docker inspect -f '{{.HostConfig.LogConfig.Type}}' "$PROXY_C" 2>/dev/null)" != "json-file" ]; then
-    note "phase H: the proxy does not use the json-file log driver here - drill skipped"
-else
-    # H-precondition: the drill's own corruption must actually kill the trail,
-    # or a "healed" verdict below would prove nothing.
-    "${SCRIPT_DIR}/warden-cli.sh" up >/dev/null 2>&1
-    h_corrupt
-    if h_live; then
-        bad  "phase H: corrupting the proxy log did not break docker logs - the drill has no teeth here"
-        PHASE_FAILURES=$((PHASE_FAILURES + 1))
-    else
-        # H1: sandboxes are using the proxy -> refuse, do not recreate it under them.
-        docker rm -f warden-verify-h-busy >/dev/null 2>&1 || true
-        docker run -d --name warden-verify-h-busy --label ai.warden.role=agent-sandbox \
-            --network none --entrypoint sleep "$AGENT_IMAGE" 120 >/dev/null 2>&1
-        h_id_before="$(h_id)"
-        NO_COLOR=1 "${SCRIPT_DIR}/warden-cli.sh" up >/dev/null 2>&1
-        h1_rc=$?
-        h1_same=0; if [ "$(h_id)" = "$h_id_before" ]; then h1_same=1; fi
-        docker rm -f warden-verify-h-busy >/dev/null 2>&1 || true
-        if [ "$h1_rc" -ne 0 ] && [ "$h1_same" = "1" ]; then
-            good "phase H: with a sandbox running, 'up' refused a dead audit trail (rc=${h1_rc}) and left the proxy alone"
-        else
-            bad  "phase H: with a sandbox running, 'up' accepted a dead audit trail (rc=${h1_rc}, proxy_untouched=${h1_same})"
-            PHASE_FAILURES=$((PHASE_FAILURES + 1))
-        fi
-
-        # H2: nothing running -> recreate the proxy and prove the new trail is live.
-        h_id_before="$(h_id)"
-        NO_COLOR=1 "${SCRIPT_DIR}/warden-cli.sh" up >/dev/null 2>&1
-        h2_rc=$?
-        h2_new=0; if [ -n "$(h_id)" ] && [ "$(h_id)" != "$h_id_before" ]; then h2_new=1; fi
-        h2_live=0; if h_live; then h2_live=1; fi
-        if [ "$h2_rc" -eq 0 ] && [ "$h2_new" = "1" ] && [ "$h2_live" = "1" ]; then
-            good "phase H: 'up' detected the dead audit trail, recreated the proxy, and the new trail is live"
-        else
-            bad  "phase H: dead audit trail not healed (rc=${h2_rc}, recreated=${h2_new}, live=${h2_live})"
-            PHASE_FAILURES=$((PHASE_FAILURES + 1))
-        fi
-    fi
-    # Never leave the suite's host with a dead trail, whatever the verdict.
-    if ! h_live; then
-        docker rm -f "$PROXY_C" >/dev/null 2>&1 || true
-        "${SCRIPT_DIR}/warden-cli.sh" up >/dev/null 2>&1 || true
-    fi
+# Run H before Docker-heavy phases on WSL2: native Docker path mapping is needed for the daemon log.
+if [ "$PHASE_H_RAN_EARLY" -eq 0 ]; then
+    run_phase_h
 fi
 
-# =============================================================================
 printf '\n%s============== PHASE I: local-model session (offline) ============%s\n' "$C_BOLD" "$C_RESET"
 # =============================================================================
 # WARDEN_MODEL_MANIFEST=<manifest.json> turns `run` into a local-model session:
