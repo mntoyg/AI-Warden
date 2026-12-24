@@ -8,3 +8,5 @@ docs
 .env
 .env.local
 .ai
+# Separate repository containing local model data; never include it in build contexts.
+warden-model-lab
