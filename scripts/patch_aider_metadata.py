@@ -18,7 +18,7 @@ DEPENDENCY_PATCHES = {
     "importlib-metadata": ("importlib-metadata==7.2.1", "importlib-metadata==8.0.0"),
     "litellm": ("litellm==1.81.10", "litellm==1.101.3"),
     "pillow": ("pillow==12.1.1", "pillow==13.0.0"),
-    "soupsieve": ("soupsieve==2.8.3", "soupsieve==2.8.4"),
+    "soupsieve": ("soupsieve==2.8.3", "soupsieve==4.0.0"),
     "starlette": ("starlette==0.52.1", "starlette==1.3.1"),
     "urllib3": ("urllib3==2.6.3", "urllib3==2.8.0"),
     "yarl": ("yarl==1.22.0", "yarl==1.25.1"),

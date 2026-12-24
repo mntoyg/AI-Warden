@@ -65,7 +65,7 @@ Package description.
         self.assertIn("Requires-Dist: litellm==1.101.3", patched)
         self.assertIn("Requires-Dist: pillow==13.0.0", patched)
         self.assertIn('Requires-Dist: pillow==13.0.0; extra == "dev"', patched)
-        self.assertIn("Requires-Dist: soupsieve==2.8.4", patched)
+        self.assertIn("Requires-Dist: soupsieve==4.0.0", patched)
         self.assertIn("Requires-Dist: starlette==1.3.1", patched)
         self.assertIn("Requires-Dist: urllib3==2.8.0", patched)
         self.assertIn("Requires-Dist: yarl==1.25.1", patched)

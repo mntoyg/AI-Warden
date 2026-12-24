@@ -196,7 +196,7 @@ RUN set -eux; \
         'setuptools==84.2.1' \
         's3transfer==0.17.0' \
         'starlette==1.3.1' \
-        'soupsieve==2.8.4' \
+        'soupsieve==4.0.0' \
         'urllib3==2.8.0' \
         'yarl==1.25.1'; \
     /opt/agents/venv/bin/pip check; \
