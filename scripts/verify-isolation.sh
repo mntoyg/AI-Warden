@@ -1584,7 +1584,7 @@ else
     # also lists aider's bundled file - so check the metadata aider holds for the
     # model: {} before the fix, the session's context size after it.
     i8_out="$(WARDEN_MODEL_MANIFEST="${I_CACHE}/manifest.json" NO_COLOR=1 \
-        "${SCRIPT_DIR}/warden-cli.sh" run "$I_WS" aider-local -- --no-git --exit --verbose 2>&1)"
+        "${SCRIPT_DIR}/warden-cli.sh" run "$I_WS" aider-local -- --no-git --exit --verbose --no-show-release-notes 2>&1)"
     i8_rc=$?
     if [ "$i8_rc" -eq 0 ] && printf '%s' "$i8_out" | grep_quiet '^Model: openai/warden-local' \
        && printf '%s' "$i8_out" | grep_quiet '"max_input_tokens": 8192' \
