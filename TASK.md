@@ -17,7 +17,8 @@ Triage and remediate fixed HIGH/CRITICAL vulnerabilities in the bundled agent im
 - `core/Dockerfile` pins npm 11.21.3 after Node installation. PR #17 run `51507449866` built and scanned the image. The Node report changed from 36 HIGH/2 CRITICAL to 22 HIGH/0 CRITICAL, and its 22 current records all identify `tar` 7.5.22. The Python report remains 97 HIGH/11 CRITICAL. The Dockerfile still installs the agent CLIs and Aider without a committed lock file.
 - GitHub Security settings show Dependency Graph and Dependabot alerts enabled. The latest Dependabot check showed 0 open alerts. CodeQL default setup for GitHub Actions and Python is enabled; its first scan opened one Medium alert for the phase-L fake DNS helper. Secret scanning is enabled.
 - CodeQL's first scan later showed one open Medium alert on `main`: `py/bind-socket-all-network-interfaces` at `scripts/drill-fake-dns.py:12`. The helper is copied into a Docker network created with `--internal` by phase L. The planned fix binds only to the DNS container's explicit network IP, with a regression test that rejects unspecified and malformed addresses.
-- PR #17 run `51510479427` passed static analysis and image CVE scan, but all three runtime suites failed in Phase L because `l_dns_ip` was referenced under `set -u` before its assignment. The fix now assigns the helper a specific IP derived from the newly created network's gateway, then verifies Docker assigned that same IP. A rerun is required.
+- PR #17 head `5c22de6c000d5481b7e03cdb054e72d5307b0f67` passed static analysis, CVE scan, and ext4/gVisor/Kata in run `51516037085`. The Phase-L IP-ordering fix is included. CodeQL reports no new alert in changed PR code. The default-branch Medium alert remains open until merge and rescan.
+- Aider packaging remediation is in progress. The image pins Aider `0.86.2`, upgrades the four reported vulnerable exact pins, and patches only the matching installed `METADATA` requirements. The patch fails closed if the Aider version or any expected original pin differs, then the build runs `pip check` and `aider --version`. Its unit tests pass locally, but the real wheel metadata, dependency resolution, image scan, and CLI startup remain unverified until CI builds the image.
 
 ## Baseline
 
@@ -30,7 +31,7 @@ Triage and remediate fixed HIGH/CRITICAL vulnerabilities in the bundled agent im
 1. Map each CVE finding to its installed package, direct/transitive owner, fixed version, and runtime reachability.
 2. Upgrade only compatible fixed dependencies; preserve the public agent CLI contract.
 3. Rebuild and scan the image to confirm the npm critical findings are gone, then resolve or assess the remaining HIGH `tar` findings before treating the Node dependency graph as clean.
-4. Resolve the Aider pinned dependencies with a tested compatible update, then add a regression check for the agent-image gate.
+4. Validate the Aider packaging patch against the installed wheel metadata, `pip check`, CLI smoke test, image CVE scan, and full isolation jobs. Keep the gate unchanged until the image evidence is reviewed.
 5. Run the full static and isolation jobs. Promote the scan to blocking only after the agent image is clean in the agreed scope.
 6. Update this task and `.ai/HANDOFF.md` with measured results. Keep PR #15 Draft and diagnostic.
 
@@ -48,4 +49,4 @@ Bundled agent image dependency graph, image build behavior, CVE scan policy, and
 
 ## Current Blocker / Next
 
-PR #17 CI run `51507449866` passed static analysis, the CVE scan, and all three isolation jobs. Run `51510479427` caught an unbound `l_dns_ip` in Phase L after the CodeQL fix; the variable ordering is corrected locally and awaits CI rerun. The alert on `main` remains open until merge and rescan. Python critical dependency pins remain unresolved and need compatibility evidence because Aider's upstream constraints still pin older versions. Node still has 22 HIGH `tar` records. Dependabot and CodeQL default setup are enabled under owner authorization. Keep PR #17 Draft and do not merge without separate approval.
+PR #17's latest verified run `51516037085` passed static analysis, CVE scan, and ext4/gVisor/Kata. The new Aider packaging patch has local unit coverage but has not yet run in a container build. Its four fixed dependency versions may expose compatibility conflicts, and the scanned image may retain other Python findings. Node still has 22 HIGH `tar` records. CodeQL reports no new alert in changed PR code; the existing alert on `main` remains open until merge and rescan. Dependabot and CodeQL default setup are enabled under owner authorization. Keep PR #17 Draft and do not merge without separate approval.
