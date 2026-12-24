@@ -174,7 +174,7 @@ RUN set -eux; \
         'importlib-metadata==8.0.0' \
         'litellm==1.95.0' \
         'pillow==13.0.0' \
-        'setuptools==78.1.1' \
+        'setuptools==84.2.1' \
         'soupsieve==2.8.4' \
         'urllib3==2.8.0' \
         'yarl==1.25.1'; \
