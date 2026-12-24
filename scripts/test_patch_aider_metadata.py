@@ -20,11 +20,11 @@ Package description.
 
         patched = patch_metadata(source)
 
-        self.assertIn("Requires-Dist: anyio>=4.14.2,<5", patched)
-        self.assertIn("Requires-Dist: GitPython>=3.1.59,<4", patched)
-        self.assertIn("Requires-Dist: litellm>=1.83.0,<2", patched)
-        self.assertIn("Requires-Dist: pillow>=13.0.0,<14", patched)
-        self.assertIn('Requires-Dist: pillow>=13.0.0,<14; extra == "dev"', patched)
+        self.assertIn("Requires-Dist: anyio==4.14.2", patched)
+        self.assertIn("Requires-Dist: GitPython==3.1.59", patched)
+        self.assertIn("Requires-Dist: litellm==1.83.0", patched)
+        self.assertIn("Requires-Dist: pillow==13.0.0", patched)
+        self.assertIn('Requires-Dist: pillow==13.0.0; extra == "dev"', patched)
         self.assertIn("Requires-Dist: requests>=2.31", patched)
         self.assertIn("Package description.", patched)
 
@@ -60,7 +60,7 @@ Requires-Dist: pillow==12.1.1
 
         patched = patch_metadata(source)
 
-        self.assertIn("Requires-Dist: anyio>=4.14.2,<5\r\n", patched)
+        self.assertIn("Requires-Dist: anyio==4.14.2\r\n", patched)
         self.assertIn("\r\n\r\nPackage description.\r\n", patched)
         self.assertNotIn("\n\nPackage description.", patched)
 

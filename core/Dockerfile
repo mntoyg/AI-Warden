@@ -166,10 +166,10 @@ RUN set -eux; \
     /opt/agents/venv/bin/pip install --no-cache-dir aider-chat==0.86.2 ${EXTRA_PIP_PACKAGES}; \
     /opt/agents/venv/bin/python /tmp/patch_aider_metadata.py; \
     /opt/agents/venv/bin/pip install --no-cache-dir --upgrade --no-deps \
-        'anyio>=4.14.2,<5' \
-        'GitPython>=3.1.59,<4' \
-        'litellm>=1.83.0,<2' \
-        'pillow>=13.0.0,<14'; \
+        'anyio==4.14.2' \
+        'GitPython==3.1.59' \
+        'litellm==1.83.0' \
+        'pillow==13.0.0'; \
     /opt/agents/venv/bin/pip check; \
     /opt/agents/venv/bin/aider --version; \
     ln -sf /opt/agents/venv/bin/aider /usr/local/bin/aider

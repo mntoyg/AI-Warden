@@ -9,10 +9,10 @@ from pathlib import Path
 
 EXPECTED_VERSION = "0.86.2"
 DEPENDENCY_PATCHES = {
-    "anyio": ("anyio==4.12.1", "anyio>=4.14.2,<5"),
-    "gitpython": ("GitPython==3.1.46", "GitPython>=3.1.59,<4"),
-    "litellm": ("litellm==1.81.10", "litellm>=1.83.0,<2"),
-    "pillow": ("pillow==12.1.1", "pillow>=13.0.0,<14"),
+    "anyio": ("anyio==4.12.1", "anyio==4.14.2"),
+    "gitpython": ("GitPython==3.1.46", "GitPython==3.1.59"),
+    "litellm": ("litellm==1.81.10", "litellm==1.83.0"),
+    "pillow": ("pillow==12.1.1", "pillow==13.0.0"),
 }
 
 
