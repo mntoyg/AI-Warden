@@ -36,6 +36,7 @@ Name: aider-chat
 Version: 0.86.2
 Requires-Dist: anyio==4.12.1
 Requires-Dist: certifi==2026.1.4
+Requires-Dist: fastapi==0.128.8
 Requires-Dist: aiohttp==3.13.3
 Requires-Dist: fsspec==2026.2.0
 Requires-Dist: GitPython==3.1.46
@@ -44,6 +45,7 @@ Requires-Dist: litellm==1.81.10
 Requires-Dist: pillow==12.1.1
 Requires-Dist: pillow==12.1.1; extra == "dev"
 Requires-Dist: soupsieve==2.8.3
+Requires-Dist: starlette==0.52.1
 Requires-Dist: urllib3==2.6.3
 Requires-Dist: yarl==1.22.0
 Requires-Dist: requests>=2.31
@@ -56,6 +58,7 @@ Package description.
         self.assertIn("Requires-Dist: anyio==4.14.2", patched)
         self.assertIn("Requires-Dist: aiohttp==3.14.4", patched)
         self.assertIn("Requires-Dist: certifi==2026.10.18", patched)
+        self.assertIn("Requires-Dist: fastapi==0.136.3", patched)
         self.assertIn("Requires-Dist: fsspec==2026.6.0", patched)
         self.assertIn("Requires-Dist: GitPython==3.2.1", patched)
         self.assertIn("Requires-Dist: importlib-metadata==8.0.0", patched)
@@ -63,6 +66,7 @@ Package description.
         self.assertIn("Requires-Dist: pillow==13.0.0", patched)
         self.assertIn('Requires-Dist: pillow==13.0.0; extra == "dev"', patched)
         self.assertIn("Requires-Dist: soupsieve==2.8.4", patched)
+        self.assertIn("Requires-Dist: starlette==1.3.1", patched)
         self.assertIn("Requires-Dist: urllib3==2.8.0", patched)
         self.assertIn("Requires-Dist: yarl==1.25.1", patched)
         self.assertIn("Requires-Dist: requests>=2.31", patched)
@@ -92,6 +96,7 @@ Requires-Dist: pillow==12.1.1
             "Version: 0.86.2\r\n"
             "Requires-Dist: anyio==4.12.1\r\n"
             "Requires-Dist: certifi==2026.1.4\r\n"
+            "Requires-Dist: fastapi==0.128.8\r\n"
             "Requires-Dist: aiohttp==3.13.3\r\n"
             "Requires-Dist: fsspec==2026.2.0\r\n"
             "Requires-Dist: GitPython==3.1.46\r\n"
@@ -99,6 +104,7 @@ Requires-Dist: pillow==12.1.1
             "Requires-Dist: litellm==1.81.10\r\n"
             "Requires-Dist: pillow==12.1.1\r\n"
             "Requires-Dist: soupsieve==2.8.3\r\n"
+            "Requires-Dist: starlette==0.52.1\r\n"
             "Requires-Dist: urllib3==2.6.3\r\n"
             "Requires-Dist: yarl==1.22.0\r\n"
             "\r\n"
@@ -109,7 +115,9 @@ Requires-Dist: pillow==12.1.1
 
         self.assertIn("Requires-Dist: anyio==4.14.2\r\n", patched)
         self.assertIn("Requires-Dist: certifi==2026.10.18\r\n", patched)
+        self.assertIn("Requires-Dist: fastapi==0.136.3\r\n", patched)
         self.assertIn("Requires-Dist: aiohttp==3.14.4\r\n", patched)
+        self.assertIn("Requires-Dist: starlette==1.3.1\r\n", patched)
         self.assertIn("Requires-Dist: importlib-metadata==8.0.0\r\n", patched)
         self.assertIn("\r\n\r\nPackage description.\r\n", patched)
         self.assertNotIn("\n\nPackage description.", patched)
