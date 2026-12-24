@@ -12,6 +12,7 @@ Requires-Dist: anyio==4.12.1
 Requires-Dist: GitPython==3.1.46
 Requires-Dist: litellm==1.81.10
 Requires-Dist: pillow==12.1.1
+Requires-Dist: pillow==12.1.1; extra == "dev"
 Requires-Dist: requests>=2.31
 
 Package description.
@@ -23,6 +24,7 @@ Package description.
         self.assertIn("Requires-Dist: GitPython>=3.1.59,<4", patched)
         self.assertIn("Requires-Dist: litellm>=1.83.0,<2", patched)
         self.assertIn("Requires-Dist: pillow>=13.0.0,<14", patched)
+        self.assertIn('Requires-Dist: pillow>=13.0.0,<14; extra == "dev"', patched)
         self.assertIn("Requires-Dist: requests>=2.31", patched)
         self.assertIn("Package description.", patched)
 
@@ -63,7 +65,7 @@ Requires-Dist: pillow==12.1.1
         self.assertNotIn("\n\nPackage description.", patched)
 
     def test_rejects_missing_or_duplicate_target_dependencies(self) -> None:
-        with self.assertRaisesRegex(ValueError, "expected exactly one anyio requirement"):
+        with self.assertRaisesRegex(ValueError, "expected at least one anyio requirement"):
             patch_metadata("Name: aider-chat\nVersion: 0.86.2\n")
 
         duplicate = """Name: aider-chat
@@ -74,7 +76,7 @@ Requires-Dist: GitPython==3.1.46
 Requires-Dist: litellm==1.81.10
 Requires-Dist: pillow==12.1.1
 """
-        with self.assertRaisesRegex(ValueError, "expected exactly one anyio requirement"):
+        with self.assertRaisesRegex(ValueError, "duplicate anyio requirement"):
             patch_metadata(duplicate)
 
 

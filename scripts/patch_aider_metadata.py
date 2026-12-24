@@ -58,6 +58,7 @@ def patch_metadata(metadata: str) -> str:
 
     expected_by_name = {name: values for name, values in DEPENDENCY_PATCHES.items()}
     counts = {name: 0 for name in expected_by_name}
+    seen_requirements = {name: set() for name in expected_by_name}
     patched_headers: list[str] = []
     for line in headers:
         field, field_separator, value = line.partition(":")
@@ -74,15 +75,18 @@ def patch_metadata(metadata: str) -> str:
         counts[dependency_name] += 1
         expected, replacement = patch
         actual = value.strip()
-        actual_name = requirement_name(actual)
-        expected_name = requirement_name(expected)
-        if actual_name != expected_name or actual.lower() != expected.lower():
+        base_requirement, marker_separator, marker = actual.partition(";")
+        if base_requirement.strip().lower() != expected.lower():
             raise ValueError(f"unexpected {dependency_name} requirement: {actual}")
-        patched_headers.append(f"{field}: {replacement}")
+        if actual.lower() in seen_requirements[dependency_name]:
+            raise ValueError(f"duplicate {dependency_name} requirement: {actual}")
+        seen_requirements[dependency_name].add(actual.lower())
+        patched_requirement = replacement + (f";{marker}" if marker_separator else "")
+        patched_headers.append(f"{field}: {patched_requirement}")
 
     for name, count in counts.items():
-        if count != 1:
-            raise ValueError(f"expected exactly one {name} requirement, found {count}")
+        if count == 0:
+            raise ValueError(f"expected at least one {name} requirement, found none")
 
     return line_separator.join(patched_headers) + (separator + body if separator else line_separator)
 
