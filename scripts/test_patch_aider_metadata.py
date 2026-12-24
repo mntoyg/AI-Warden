@@ -1,9 +1,35 @@
 import unittest
 
-from patch_aider_metadata import patch_metadata
+from patch_aider_metadata import patch_metadata, patch_model_info_lookup
 
 
 class PatchAiderMetadataTests(unittest.TestCase):
+    def test_local_metadata_skips_litellm_lookup_without_changing_remote_models(self) -> None:
+        source = """        litellm_info = None
+        if litellm._lazy_module or not cached_info:
+            try:
+                litellm_info = litellm.get_model_info(model)
+            except Exception as ex:
+                print(str(ex))
+"""
+
+        patched = patch_model_info_lookup(source)
+
+        self.assertIn(
+            "has_local_model_info = model in self.local_model_metadata and bool(cached_info)",
+            patched,
+        )
+        self.assertIn(
+            "if not has_local_model_info and (litellm._lazy_module or not cached_info):",
+            patched,
+        )
+        self.assertIn("litellm_info = litellm.get_model_info(model)", patched)
+        self.assertNotIn("if litellm._lazy_module or not cached_info:", patched)
+
+    def test_rejects_unexpected_model_info_lookup(self) -> None:
+        with self.assertRaisesRegex(ValueError, "expected one known Aider model-info lookup"):
+            patch_model_info_lookup("litellm_info = None\n")
+
     def test_updates_only_expected_vulnerable_exact_pins(self) -> None:
         source = """Metadata-Version: 2.1
 Name: aider-chat

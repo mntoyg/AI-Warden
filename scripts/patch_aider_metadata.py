@@ -21,6 +21,13 @@ DEPENDENCY_PATCHES = {
     "urllib3": ("urllib3==2.6.3", "urllib3==2.8.0"),
     "yarl": ("yarl==1.22.0", "yarl==1.25.1"),
 }
+MODEL_INFO_LOOKUP_BEFORE = """        litellm_info = None
+        if litellm._lazy_module or not cached_info:
+            try:"""
+MODEL_INFO_LOOKUP_AFTER = """        litellm_info = None
+        has_local_model_info = model in self.local_model_metadata and bool(cached_info)
+        if not has_local_model_info and (litellm._lazy_module or not cached_info):
+            try:"""
 
 
 def canonicalize_name(name: str) -> str:
@@ -98,6 +105,13 @@ def patch_metadata(metadata: str) -> str:
     return line_separator.join(patched_headers) + (separator + body if separator else line_separator)
 
 
+def patch_model_info_lookup(source: str) -> str:
+    count = source.count(MODEL_INFO_LOOKUP_BEFORE)
+    if count != 1:
+        raise ValueError(f"expected one known Aider model-info lookup, found {count}")
+    return source.replace(MODEL_INFO_LOOKUP_BEFORE, MODEL_INFO_LOOKUP_AFTER, 1)
+
+
 def find_metadata_path() -> Path:
     distribution = importlib.metadata.distribution("aider-chat")
     if distribution.version != EXPECTED_VERSION:
@@ -115,16 +129,38 @@ def find_metadata_path() -> Path:
     return Path(matches[0])
 
 
+def find_models_path() -> Path:
+    distribution = importlib.metadata.distribution("aider-chat")
+    if distribution.version != EXPECTED_VERSION:
+        raise ValueError(f"expected aider-chat {EXPECTED_VERSION}, found {distribution.version}")
+    files = distribution.files
+    if files is None:
+        raise ValueError("Aider distribution does not list installed files")
+    matches = [
+        distribution.locate_file(file)
+        for file in files
+        if file.as_posix() == "aider/models.py"
+    ]
+    if len(matches) != 1:
+        raise ValueError(f"expected one installed aider/models.py file, found {len(matches)}")
+    return Path(matches[0])
+
+
 def main() -> int:
     try:
         metadata_path = find_metadata_path()
+        models_path = find_models_path()
         original = metadata_path.read_text(encoding="utf-8")
+        original_models = models_path.read_text(encoding="utf-8")
         patched = patch_metadata(original)
+        patched_models = patch_model_info_lookup(original_models)
         metadata_path.write_text(patched, encoding="utf-8", newline="")
+        models_path.write_text(patched_models, encoding="utf-8", newline="")
     except (OSError, ValueError) as error:
         print(f"Aider packaging patch failed: {error}", file=sys.stderr)
         return 1
     print(f"Patched Aider dependency metadata at {metadata_path}")
+    print(f"Patched Aider local-model lookup at {models_path}")
     return 0
 
 
