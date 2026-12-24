@@ -167,8 +167,9 @@ RUN set -eux; \
     /opt/agents/venv/bin/python /tmp/patch_aider_metadata.py; \
     /opt/agents/venv/bin/pip install --no-cache-dir --upgrade --no-deps \
         'anyio==4.14.2' \
-        'GitPython==3.1.59' \
-        'litellm==1.83.0' \
+        'certifi==2026.10.18' \
+        'GitPython==3.2.1' \
+        'litellm==1.95.0' \
         'pillow==13.0.0'; \
     /opt/agents/venv/bin/pip check; \
     /opt/agents/venv/bin/aider --version; \

@@ -1591,7 +1591,8 @@ else
        && ! printf '%s' "$i8_out" | grep_quiet 'raw.githubusercontent.com'; then
         good "phase I: aider-local knows the local model (max_input_tokens 8192) and starts without a GitHub fetch"
     else
-        i_fail "aider-local offline start: rc=${i8_rc} $(printf '%s' "$i8_out" | grep -E '^Model:|max_input_tokens|githubusercontent' | tr '\n' ' ' | cut -c1-240)"
+        i8_diag="$(printf '%s' "$i8_out" | grep -Ei 'Model:|max_input_tokens|githubusercontent|error|warning|traceback' | tr '\n' ' ' | cut -c1-600 || true)"
+        i_fail "aider-local offline start: rc=${i8_rc} ${i8_diag}"
     fi
     rm -f "${I_CACHE}/tampered.gguf" "${I_CACHE}/tampered.json" "${I_CACHE}"/run1.* 2>/dev/null || true
 fi
