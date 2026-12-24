@@ -67,6 +67,8 @@ grep_quiet() {
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 readonly SCRIPT_DIR
+# shellcheck source=scripts/phase-h-log-probe.sh
+source "${SCRIPT_DIR}/phase-h-log-probe.sh"
 PROJECT_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
 readonly PROJECT_ROOT
 export MSYS_NO_PATHCONV=1
@@ -158,6 +160,11 @@ trap cleanup EXIT
 
 PHASE_H_RAN_EARLY=0
 run_phase_h() {
+if ! bash "${SCRIPT_DIR}/test-phase-h-log-probe.sh"; then
+    bad "phase H: log-access probe result self-test failed"
+    PHASE_FAILURES=$((PHASE_FAILURES + 1))
+    return
+fi
 # =============================================================================
 printf '\n%s================= PHASE H: egress audit trail ====================%s\n' "$C_BOLD" "$C_RESET"
 # =============================================================================
@@ -211,33 +218,27 @@ h_desktop_log_path() {
     printf '/mnt/docker-desktop-disk/data/docker/containers/%s/%s\n' "$container_id" "$filename"
 }
 h_log_accessible() {
-    local lp rc
+    local lp rc probe_output
     if h_wsl2_docker_desktop; then
         command -v docker.exe >/dev/null 2>&1 || return 2
         lp="$(h_desktop_log_path)" || return 2
         docker image inspect "$AGENT_IMAGE" >/dev/null 2>&1 || return 2
-        timeout 30s docker.exe run --rm --user 0:0 --network none \
+        probe_output="$(timeout 30s docker.exe run --rm --user 0:0 --network none \
             --mount "type=bind,source=$lp,target=/warden-proxy-log,readonly" \
-            --entrypoint sh "$AGENT_IMAGE" -c 'test -f /warden-proxy-log' >/dev/null 2>&1
+            --entrypoint sh "$AGENT_IMAGE" -c 'test -f /warden-proxy-log' 2>&1)"
         rc=$?
-        case "$rc" in
-            0) return 0 ;;
-            125) return 1 ;;
-            *) return 2 ;;
-        esac
+        phase_h_log_probe_result "$rc" "$probe_output"
+        return $?
     fi
     lp="$(docker inspect -f '{{.LogPath}}' "$PROXY_C" 2>/dev/null || true)"
     [ -n "$lp" ] || return 2
     docker image inspect "$AGENT_IMAGE" >/dev/null 2>&1 || return 2
-    docker run --rm --user 0:0 --network none \
+    probe_output="$(docker run --rm --user 0:0 --network none \
         --mount "type=bind,source=$lp,target=/warden-proxy-log,readonly" \
-        --entrypoint sh "$AGENT_IMAGE" -c 'test -f /warden-proxy-log' >/dev/null 2>&1
+        --entrypoint sh "$AGENT_IMAGE" -c 'test -f /warden-proxy-log' 2>&1)"
     rc=$?
-    case "$rc" in
-        0) return 0 ;;
-        1|125) return 1 ;;
-        *) return 2 ;;
-    esac
+    phase_h_log_probe_result "$rc" "$probe_output"
+    return $?
 }
 # Reproduce the corruption: append NULs to the proxy's own json log, as root,
 # from a helper container that can mount the daemon-managed log file.
