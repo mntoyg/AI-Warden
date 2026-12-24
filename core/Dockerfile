@@ -171,6 +171,7 @@ RUN set -eux; \
         'boto3==1.43.1' \
         'botocore==1.43.1' \
         'certifi==2026.10.18' \
+        'fastapi==0.136.3' \
         'fsspec==2026.6.0' \
         'GitPython==3.2.1' \
         'importlib-metadata==8.0.0' \
@@ -180,6 +181,7 @@ RUN set -eux; \
         'pydantic-settings==2.14.1' \
         'setuptools==84.2.1' \
         's3transfer==0.17.0' \
+        'starlette==1.3.1' \
         'soupsieve==2.8.4' \
         'urllib3==2.8.0' \
         'yarl==1.25.1'; \
