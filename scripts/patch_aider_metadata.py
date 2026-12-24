@@ -15,7 +15,7 @@ DEPENDENCY_PATCHES = {
     "fsspec": ("fsspec==2026.2.0", "fsspec==2026.6.0"),
     "gitpython": ("GitPython==3.1.46", "GitPython==3.2.1"),
     "importlib-metadata": ("importlib-metadata==7.2.1", "importlib-metadata==8.0.0"),
-    "litellm": ("litellm==1.81.10", "litellm==1.95.0"),
+    "litellm": ("litellm==1.81.10", "litellm==1.101.3"),
     "pillow": ("pillow==12.1.1", "pillow==13.0.0"),
     "soupsieve": ("soupsieve==2.8.3", "soupsieve==2.8.4"),
     "urllib3": ("urllib3==2.6.3", "urllib3==2.8.0"),

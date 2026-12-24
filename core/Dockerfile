@@ -159,7 +159,7 @@ RUN set -eux; \
 
 COPY scripts/patch_aider_metadata.py /tmp/patch_aider_metadata.py
 # Aider 0.86.2 pins dependencies below scanner-reported fixed versions.
-# Patch only exact upstream metadata pins and update no transitive packages.
+# Patch exact upstream pins and install selected direct dependency versions.
 RUN set -eux; \
     python3 -m venv /opt/agents/venv; \
     /opt/agents/venv/bin/pip install --no-cache-dir --upgrade pip setuptools wheel; \
@@ -168,12 +168,14 @@ RUN set -eux; \
     /opt/agents/venv/bin/pip install --no-cache-dir --upgrade --no-deps \
         'aiohttp==3.14.4' \
         'anyio==4.14.2' \
+        'boto3==1.43.1' \
         'certifi==2026.10.18' \
         'fsspec==2026.6.0' \
         'GitPython==3.2.1' \
         'importlib-metadata==8.0.0' \
-        'litellm==1.95.0' \
+        'litellm==1.101.3' \
         'pillow==13.0.0' \
+        'pydantic-settings==2.14.1' \
         'setuptools==84.2.1' \
         'soupsieve==2.8.4' \
         'urllib3==2.8.0' \
