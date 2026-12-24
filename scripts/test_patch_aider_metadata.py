@@ -19,6 +19,7 @@ Requires-Dist: pillow==12.1.1
 Requires-Dist: pillow==12.1.1; extra == "dev"
 Requires-Dist: soupsieve==2.8.3
 Requires-Dist: urllib3==2.6.3
+Requires-Dist: yarl==1.22.0
 Requires-Dist: requests>=2.31
 
 Package description.
@@ -32,11 +33,12 @@ Package description.
         self.assertIn("Requires-Dist: fsspec==2026.6.0", patched)
         self.assertIn("Requires-Dist: GitPython==3.2.1", patched)
         self.assertIn("Requires-Dist: importlib-metadata==8.0.0", patched)
-        self.assertIn("Requires-Dist: litellm==1.102.2", patched)
+        self.assertIn("Requires-Dist: litellm==1.95.0", patched)
         self.assertIn("Requires-Dist: pillow==13.0.0", patched)
         self.assertIn('Requires-Dist: pillow==13.0.0; extra == "dev"', patched)
         self.assertIn("Requires-Dist: soupsieve==2.8.4", patched)
         self.assertIn("Requires-Dist: urllib3==2.8.0", patched)
+        self.assertIn("Requires-Dist: yarl==1.25.1", patched)
         self.assertIn("Requires-Dist: requests>=2.31", patched)
         self.assertIn("Package description.", patched)
 
@@ -72,6 +74,7 @@ Requires-Dist: pillow==12.1.1
             "Requires-Dist: pillow==12.1.1\r\n"
             "Requires-Dist: soupsieve==2.8.3\r\n"
             "Requires-Dist: urllib3==2.6.3\r\n"
+            "Requires-Dist: yarl==1.22.0\r\n"
             "\r\n"
             "Package description.\r\n"
         )

@@ -172,10 +172,11 @@ RUN set -eux; \
         'fsspec==2026.6.0' \
         'GitPython==3.2.1' \
         'importlib-metadata==8.0.0' \
-        'litellm==1.102.2' \
+        'litellm==1.95.0' \
         'pillow==13.0.0' \
         'soupsieve==2.8.4' \
-        'urllib3==2.8.0'; \
+        'urllib3==2.8.0' \
+        'yarl==1.25.1'; \
     /opt/agents/venv/bin/pip check; \
     /opt/agents/venv/bin/aider --version; \
     ln -sf /opt/agents/venv/bin/aider /usr/local/bin/aider
