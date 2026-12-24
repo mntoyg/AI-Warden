@@ -158,20 +158,24 @@ RUN set -eux; \
     npm cache clean --force
 
 COPY scripts/patch_aider_metadata.py /tmp/patch_aider_metadata.py
-# Aider 0.86.2 pins four dependencies below scanner-reported fixed versions.
-# Patch only those exact upstream metadata pins and update no transitive packages.
+# Aider 0.86.2 pins dependencies below scanner-reported fixed versions.
+# Patch only exact upstream metadata pins and update no transitive packages.
 RUN set -eux; \
     python3 -m venv /opt/agents/venv; \
     /opt/agents/venv/bin/pip install --no-cache-dir --upgrade pip setuptools wheel; \
     /opt/agents/venv/bin/pip install --no-cache-dir aider-chat==0.86.2 ${EXTRA_PIP_PACKAGES}; \
     /opt/agents/venv/bin/python /tmp/patch_aider_metadata.py; \
     /opt/agents/venv/bin/pip install --no-cache-dir --upgrade --no-deps \
+        'aiohttp==3.14.4' \
         'anyio==4.14.2' \
         'certifi==2026.10.18' \
+        'fsspec==2026.6.0' \
         'GitPython==3.2.1' \
         'importlib-metadata==8.0.0' \
-        'litellm==1.95.0' \
-        'pillow==13.0.0'; \
+        'litellm==1.102.2' \
+        'pillow==13.0.0' \
+        'soupsieve==3.0.2' \
+        'urllib3==2.8.0'; \
     /opt/agents/venv/bin/pip check; \
     /opt/agents/venv/bin/aider --version; \
     ln -sf /opt/agents/venv/bin/aider /usr/local/bin/aider

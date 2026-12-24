@@ -10,11 +10,15 @@ Name: aider-chat
 Version: 0.86.2
 Requires-Dist: anyio==4.12.1
 Requires-Dist: certifi==2026.1.4
+Requires-Dist: aiohttp==3.13.3
+Requires-Dist: fsspec==2026.2.0
 Requires-Dist: GitPython==3.1.46
 Requires-Dist: importlib-metadata==7.2.1
 Requires-Dist: litellm==1.81.10
 Requires-Dist: pillow==12.1.1
 Requires-Dist: pillow==12.1.1; extra == "dev"
+Requires-Dist: soupsieve==2.8.3
+Requires-Dist: urllib3==2.6.3
 Requires-Dist: requests>=2.31
 
 Package description.
@@ -23,12 +27,16 @@ Package description.
         patched = patch_metadata(source)
 
         self.assertIn("Requires-Dist: anyio==4.14.2", patched)
+        self.assertIn("Requires-Dist: aiohttp==3.14.4", patched)
         self.assertIn("Requires-Dist: certifi==2026.10.18", patched)
+        self.assertIn("Requires-Dist: fsspec==2026.6.0", patched)
         self.assertIn("Requires-Dist: GitPython==3.2.1", patched)
         self.assertIn("Requires-Dist: importlib-metadata==8.0.0", patched)
-        self.assertIn("Requires-Dist: litellm==1.95.0", patched)
+        self.assertIn("Requires-Dist: litellm==1.102.2", patched)
         self.assertIn("Requires-Dist: pillow==13.0.0", patched)
         self.assertIn('Requires-Dist: pillow==13.0.0; extra == "dev"', patched)
+        self.assertIn("Requires-Dist: soupsieve==3.0.2", patched)
+        self.assertIn("Requires-Dist: urllib3==2.8.0", patched)
         self.assertIn("Requires-Dist: requests>=2.31", patched)
         self.assertIn("Package description.", patched)
 
@@ -56,10 +64,14 @@ Requires-Dist: pillow==12.1.1
             "Version: 0.86.2\r\n"
             "Requires-Dist: anyio==4.12.1\r\n"
             "Requires-Dist: certifi==2026.1.4\r\n"
+            "Requires-Dist: aiohttp==3.13.3\r\n"
+            "Requires-Dist: fsspec==2026.2.0\r\n"
             "Requires-Dist: GitPython==3.1.46\r\n"
             "Requires-Dist: importlib-metadata==7.2.1\r\n"
             "Requires-Dist: litellm==1.81.10\r\n"
             "Requires-Dist: pillow==12.1.1\r\n"
+            "Requires-Dist: soupsieve==2.8.3\r\n"
+            "Requires-Dist: urllib3==2.6.3\r\n"
             "\r\n"
             "Package description.\r\n"
         )
@@ -68,12 +80,13 @@ Requires-Dist: pillow==12.1.1
 
         self.assertIn("Requires-Dist: anyio==4.14.2\r\n", patched)
         self.assertIn("Requires-Dist: certifi==2026.10.18\r\n", patched)
+        self.assertIn("Requires-Dist: aiohttp==3.14.4\r\n", patched)
         self.assertIn("Requires-Dist: importlib-metadata==8.0.0\r\n", patched)
         self.assertIn("\r\n\r\nPackage description.\r\n", patched)
         self.assertNotIn("\n\nPackage description.", patched)
 
     def test_rejects_missing_or_duplicate_target_dependencies(self) -> None:
-        with self.assertRaisesRegex(ValueError, "expected at least one anyio requirement"):
+        with self.assertRaisesRegex(ValueError, "expected at least one aiohttp requirement"):
             patch_metadata("Name: aider-chat\nVersion: 0.86.2\n")
 
         duplicate = """Name: aider-chat
