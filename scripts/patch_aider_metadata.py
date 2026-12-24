@@ -12,6 +12,7 @@ DEPENDENCY_PATCHES = {
     "anyio": ("anyio==4.12.1", "anyio==4.14.2"),
     "certifi": ("certifi==2026.1.4", "certifi==2026.10.18"),
     "gitpython": ("GitPython==3.1.46", "GitPython==3.2.1"),
+    "importlib-metadata": ("importlib-metadata==7.2.1", "importlib-metadata==8.0.0"),
     "litellm": ("litellm==1.81.10", "litellm==1.95.0"),
     "pillow": ("pillow==12.1.1", "pillow==13.0.0"),
 }

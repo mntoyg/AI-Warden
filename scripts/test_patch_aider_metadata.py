@@ -11,6 +11,7 @@ Version: 0.86.2
 Requires-Dist: anyio==4.12.1
 Requires-Dist: certifi==2026.1.4
 Requires-Dist: GitPython==3.1.46
+Requires-Dist: importlib-metadata==7.2.1
 Requires-Dist: litellm==1.81.10
 Requires-Dist: pillow==12.1.1
 Requires-Dist: pillow==12.1.1; extra == "dev"
@@ -24,6 +25,7 @@ Package description.
         self.assertIn("Requires-Dist: anyio==4.14.2", patched)
         self.assertIn("Requires-Dist: certifi==2026.10.18", patched)
         self.assertIn("Requires-Dist: GitPython==3.2.1", patched)
+        self.assertIn("Requires-Dist: importlib-metadata==8.0.0", patched)
         self.assertIn("Requires-Dist: litellm==1.95.0", patched)
         self.assertIn("Requires-Dist: pillow==13.0.0", patched)
         self.assertIn('Requires-Dist: pillow==13.0.0; extra == "dev"', patched)
@@ -55,6 +57,7 @@ Requires-Dist: pillow==12.1.1
             "Requires-Dist: anyio==4.12.1\r\n"
             "Requires-Dist: certifi==2026.1.4\r\n"
             "Requires-Dist: GitPython==3.1.46\r\n"
+            "Requires-Dist: importlib-metadata==7.2.1\r\n"
             "Requires-Dist: litellm==1.81.10\r\n"
             "Requires-Dist: pillow==12.1.1\r\n"
             "\r\n"
@@ -65,6 +68,7 @@ Requires-Dist: pillow==12.1.1
 
         self.assertIn("Requires-Dist: anyio==4.14.2\r\n", patched)
         self.assertIn("Requires-Dist: certifi==2026.10.18\r\n", patched)
+        self.assertIn("Requires-Dist: importlib-metadata==8.0.0\r\n", patched)
         self.assertIn("\r\n\r\nPackage description.\r\n", patched)
         self.assertNotIn("\n\nPackage description.", patched)
 
@@ -78,6 +82,7 @@ Requires-Dist: anyio==4.12.1
 Requires-Dist: anyio==4.12.1
 Requires-Dist: certifi==2026.1.4
 Requires-Dist: GitPython==3.1.46
+Requires-Dist: importlib-metadata==7.2.1
 Requires-Dist: litellm==1.81.10
 Requires-Dist: pillow==12.1.1
 """

@@ -169,6 +169,7 @@ RUN set -eux; \
         'anyio==4.14.2' \
         'certifi==2026.10.18' \
         'GitPython==3.2.1' \
+        'importlib-metadata==8.0.0' \
         'litellm==1.95.0' \
         'pillow==13.0.0'; \
     /opt/agents/venv/bin/pip check; \
