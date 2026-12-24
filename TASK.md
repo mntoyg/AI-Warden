@@ -19,7 +19,7 @@ Triage and remediate fixed HIGH/CRITICAL vulnerabilities in the bundled agent im
 - CodeQL's first scan later showed one open Medium alert on `main`: `py/bind-socket-all-network-interfaces` at `scripts/drill-fake-dns.py:12`. The helper is copied into a Docker network created with `--internal` by phase L. The planned fix binds only to the DNS container's explicit network IP, with a regression test that rejects unspecified and malformed addresses.
 - PR #17 head `5c22de6c000d5481b7e03cdb054e72d5307b0f67` passed static analysis, CVE scan, and ext4/gVisor/Kata in run `51516037085`. The Phase-L IP-ordering fix is included. CodeQL reports no new alert in changed PR code. The default-branch Medium alert remains open until merge and rescan.
 - Run `51546840075` passed static analysis, image CVE scan, ext4, gVisor, and Kata. Phase I verified `aider-local` context 8192 and no GitHub fetch after patching Aider 0.86.2 metadata to FastAPI 0.136.3 and Starlette 1.3.1. Python findings fell from 5 HIGH to 3 HIGH/0 CRITICAL; remaining rows are setuptools 70.3.0 (1) and soupsieve 2.8.4 (2). Node remains 22 HIGH/0 CRITICAL, all in tar 7.5.22. PR #17 remains Draft and still has unresolved findings.
-- Latest PR-head CI `51549240283` on `09780ab0d5745e1eb6f355264e338324e1be7fa8` passed static analysis, CVE scan, ext4, gVisor, and Kata. CodeQL actions and Python jobs also passed on that head. The full Trivy JSON is not retained as a workflow artifact, and its console table omits the vulnerable setuptools finding's package path. The CI scan job is being extended to print exact `PkgPath` values for setuptools, soupsieve, and tar from the existing JSON without changing the security gate.
+- Latest PR-head CI `51586288785` on `aa970fb33fa91c7242164fe25abfae505a09858b` passed static analysis, CVE scan, ext4, gVisor, and Kata. CodeQL actions and Python jobs also passed. The Trivy diagnostic identifies tar 7.5.22 at `usr/lib/node_modules/npm/node_modules/tar/package.json` and soupsieve 2.8.4 at `opt/agents/venv/lib/python3.11/site-packages/soupsieve-2.8.4.dist-info/METADATA`. The setuptools 70.3.0 finding has no `PkgPath`; Trivy inventory reports target `Python`, `FilePath=unknown`, and no installed files, while setuptools 84.2.1 is present at the venv METADATA path. Do not upgrade blindly; exact filesystem ownership remains unknown. The diagnostic reporter and unit tests are on PR #17, with no change to the CVE gate.
 
 ## Baseline
 
@@ -29,12 +29,11 @@ Triage and remediate fixed HIGH/CRITICAL vulnerabilities in the bundled agent im
 
 ## Plan
 
-1. Map each CVE finding to its installed package, direct/transitive owner, fixed version, and runtime reachability.
-2. Upgrade only compatible fixed dependencies; preserve the public agent CLI contract.
-3. Rebuild and scan the image to confirm the npm critical findings are gone, then resolve or assess the remaining HIGH `tar` findings before treating the Node dependency graph as clean.
-4. Validate the Aider packaging patch against the installed wheel metadata, `pip check`, CLI smoke test, image CVE scan, and full isolation jobs. Keep the gate unchanged until the image evidence is reviewed.
-5. Run the full static and isolation jobs. Promote the scan to blocking only after the agent image is clean in the agreed scope.
-6. Update this task and `.ai/HANDOFF.md` with measured results. Keep PR #15 Draft and diagnostic.
+1. Keep the setuptools 70.3.0 finding visible and investigate only if Trivy supplies a package file or another filesystem owner. Current package inventory has no `PkgPath` or installed-file list for that record.
+2. Evaluate a Python 3.11.5+ runtime source for SoupSieve fixes. Do not force 3.0+/4.x into Python 3.11.2; keep the current 2.8.4 version until a runtime change passes CLI and isolation tests.
+3. Track npm's tar 8 migration. Do not use a tar override: tar 8 has a changed API and requires Node >=22, while npm 11 supports Node 20 and published npm 12.2.3 still bundles tar 7.5.22.
+4. Keep the bundled-agent CVE report informational and leave the Warden-owned blocking gate unchanged until owner policy and runtime scope are agreed.
+5. Keep PR #17 Draft; no merge is authorized. PR #15 remains Draft and diagnostic.
 
 ## Blast Radius
 
@@ -50,4 +49,4 @@ Bundled agent image dependency graph, image build behavior, CVE scan policy, and
 
 ## Current Blocker / Next
 
-Run `51543426845` passed image build, pip check, Aider CLI/offline checks, image scan, and full isolation. Python findings dropped to 5 HIGH/0 CRITICAL after LiteLLM 1.101.3. A local candidate pairs FastAPI 0.136.3 with Starlette 1.3.1, clearing the old FastAPI `<1.0.0` cap per official metadata. Verify pip check, Aider behavior, image scan, and isolation. Other residuals are tar 7.5.22 (22 HIGH), setuptools 70.3.0 (1 HIGH), and soupsieve 2.8.4 (2 HIGH). The setuptools scan path remains unexplained. Soupsieve's fixed releases require Python >=3.11.5, while image Python is 3.11.2. Keep PR #17 Draft and do not merge without separate approval.
+Run `51586288785` on head `aa970fb33fa91c7242164fe25abfae505a09858b` passed static, image scan, ext4, gVisor, and Kata; CodeQL actions/Python passed. Remaining findings are Node tar 7.5.22 (22 HIGH), Python setuptools 70.3.0 (1 HIGH, no path or installed files in Trivy inventory), and soupsieve 2.8.4 (2 HIGH at a known venv path). SoupSieve fixed releases require Python >=3.11.5; the image uses Debian Bookworm Python 3.11.2. Next code slice depends on the owner's choice to test a Python 3.11.5+ source while preserving the 3.11 line. npm tar 8 is not a safe override because of its API migration and Node >=22 requirement; published npm 11/12 still carry tar 7. Keep PR #17 Draft and do not merge without separate approval.
