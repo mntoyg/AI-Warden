@@ -4,7 +4,8 @@
 > **Reality beats this file.** If git, CI or the running system disagree with it,
 > the system is right — fix this file in your first commit and say so.
 
-- **Last updated:** 2026-12-18 (WSL2 Phase H recovery follow-up)
+- **Last updated:** 2026-12-24 (agent-image vulnerability triage)
+- **Current verified reality (2026-12-24):** GitHub `main` is `47dd737781334e46d164df9486d397b2f12b0152`. PR #14 and PR #16 are merged; PR #15 is the only open PR and remains Draft. No open GitHub issues were returned. Main run `51499591562` passed all six jobs. Its Image CVE scan reported 38 HIGH/CRITICAL Node findings (36 HIGH, 2 CRITICAL) and 108 HIGH/CRITICAL Python findings (97 HIGH, 11 CRITICAL) in the bundled agent image. The agent dependency scan is informational (`|| true`) while the blocking scan covers OS package CVEs. These are scanner findings, not confirmed exploit paths. GitHub Security UI says Dependabot alerts are disabled and Code Scanning is not enabled; no alert inventory is available there. Secret scanning is enabled. A local remediation worktree now requests current npm after Node setup; image validation is pending. The local Docker Desktop engine pipe returned permission denied, so the local image build and isolation verification are blocked. The historical status entries below predate this reality and must not override it.
 - **🔴 Read this first if you are new:** this file was **stale by a month** at the start of session 17 -
   it was last written on 2026-10-10 and knew nothing about (a) the eight "how to use" video commits that
   were already on `main`, nor (b) **three weeks of red CI**. Both are written up below. The lesson is the

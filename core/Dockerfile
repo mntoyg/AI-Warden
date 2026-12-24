@@ -120,6 +120,7 @@ RUN set -eux; \
         "v${NODE_MAJOR}."*) ;; \
         *) echo "installed node $(node --version) is not ${NODE_MAJOR}.x" >&2; exit 1 ;; \
     esac; \
+    npm install -g npm@latest; \
     npm --version
 
 # -----------------------------------------------------------------------------
