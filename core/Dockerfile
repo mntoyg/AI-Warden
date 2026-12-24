@@ -12,7 +12,7 @@
 #  bind mount of the Docker socket. See docs/THREAT_MODEL.md.
 # =============================================================================
 
-FROM debian:bookworm-slim
+FROM python:3.11-slim-bookworm
 
 # --- Build-time knobs --------------------------------------------------------
 ARG NODE_MAJOR=20
@@ -86,6 +86,11 @@ RUN set -eux; \
         netcat-openbsd \
         libcap2-bin; \
     rm -rf /var/lib/apt/lists/*
+
+# SoupSieve's security-fixed releases rely on Python 3.11.5+ regex behavior.
+# Keep the current Python 3.11 line and fail the build if the base ever drifts
+# below that minimum.
+RUN python3 -c 'import sys; sys.exit("Python 3.11.5 or newer is required") if sys.version_info < (3, 11, 5) else print(sys.version)'
 
 # -----------------------------------------------------------------------------
 # 2. Node.js (NodeSource) - required by Claude Code and the Codex CLI
