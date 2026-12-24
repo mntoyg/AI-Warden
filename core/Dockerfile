@@ -87,6 +87,15 @@ RUN set -eux; \
         libcap2-bin; \
     rm -rf /var/lib/apt/lists/*
 
+# The official Python base includes global setuptools and wheel copies used by
+# the interpreter/bootstrap path. Keep those tools on the versions already
+# validated in the agent venv to avoid shipping their vulnerable bundled deps.
+RUN set -eux; \
+    python3 -m pip install --no-cache-dir --upgrade \
+        'setuptools==84.2.1' \
+        'wheel==0.48.0'; \
+    python3 -c 'import setuptools, wheel; assert setuptools.__version__ == "84.2.1"; assert wheel.__version__ == "0.48.0"'
+
 # SoupSieve's security-fixed releases rely on Python 3.11.5+ regex behavior.
 # Keep the current Python 3.11 line and fail the build if the base ever drifts
 # below that minimum.
