@@ -4,7 +4,8 @@
 > **Reality beats this file.** If git, CI or the running system disagree with it,
 > the system is right — fix this file in your first commit and say so.
 
-- **Last updated:** 2026-12-18 (WSL2 Phase H recovery follow-up)
+- **Last updated:** 2026-12-24 (Python runtime and SoupSieve fixes validated)
+- **Current verified reality (2026-12-24):** GitHub `main` is `47dd737781334e46d164df9486d397b2f12b0152`. PR #14 and #16 are merged; PR #15 and #17 remain Draft. PR #17 head is `30433513de02fc1f81235b5361a49ba072bcef23`. CI run `51601670860` and CodeQL run `51601658323` passed. Trivy reports Node 22 HIGH/0 CRITICAL, all tar 7.5.22 at `usr/lib/node_modules/npm/node_modules/tar/package.json`, and Python 1 HIGH/0 CRITICAL: setuptools 70.3.0 with no `PkgPath`, inventory `FilePath`, or installed-file list. SoupSieve 4.0.0 at `opt/agents/venv/lib/python3.11/site-packages/soupsieve-4.0.dist-info/METADATA` has no findings. The Python 3.11 slim Bookworm base and global setuptools 84.2.1/wheel 0.48.0 pass full isolation CI. The remaining setuptools record is not yet tied to an installed path; do not claim it is harmless or fixed. tar 8.1.12 requires Node >=22 and npm has not published a compatible CLI bundle. The CVE report remains informational and the Warden-owned blocking gate is unchanged. Dependabot and CodeQL default setup are enabled. Scanner findings are not confirmed exploit paths.
 - **🔴 Read this first if you are new:** this file was **stale by a month** at the start of session 17 -
   it was last written on 2026-10-10 and knew nothing about (a) the eight "how to use" video commits that
   were already on `main`, nor (b) **three weeks of red CI**. Both are written up below. The lesson is the

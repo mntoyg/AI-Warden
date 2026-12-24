@@ -81,6 +81,9 @@ jobs:
       - name: notebook collectors (unit tests)
         run: cd notebook && python3 -m unittest discover -s . -p 'test_*.py' -v
 
+      - name: fake DNS bind address must be specific
+        run: python3 -m unittest discover -s scripts -p 'test_*.py' -v
+
       - name: shellcheck
         run: |
           docker run --rm -v "$PWD:/mnt" -w /mnt koalaman/shellcheck:stable \
@@ -192,6 +195,7 @@ jobs:
               print("::error::%s in %s (%s)" % (v["VulnerabilityID"], v["PkgName"], v.get("PkgPath")))
           print("warden-owned CVEs:", len(ours))
           sys.exit(1 if ours else 0)'
+          python3 scripts/report_trivy_agent_cves.py trivy.json
 
       # The agent CLIs bring their own dependency trees. A CVE in litellm, or in
       # npm's bundled tar, does not weaken the sandbox: the threat model already

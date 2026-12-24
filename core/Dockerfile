@@ -12,7 +12,7 @@
 #  bind mount of the Docker socket. See docs/THREAT_MODEL.md.
 # =============================================================================
 
-FROM debian:bookworm-slim
+FROM python:3.11-slim-bookworm
 
 # --- Build-time knobs --------------------------------------------------------
 ARG NODE_MAJOR=20
@@ -87,6 +87,20 @@ RUN set -eux; \
         libcap2-bin; \
     rm -rf /var/lib/apt/lists/*
 
+# The official Python base includes global setuptools and wheel copies used by
+# the interpreter/bootstrap path. Keep those tools on the versions already
+# validated in the agent venv to avoid shipping their vulnerable bundled deps.
+RUN set -eux; \
+    python3 -m pip install --no-cache-dir --upgrade \
+        'setuptools==84.2.1' \
+        'wheel==0.48.0'; \
+    python3 -c 'import setuptools, wheel; assert setuptools.__version__ == "84.2.1"; assert wheel.__version__ == "0.48.0"'
+
+# SoupSieve's security-fixed releases rely on Python 3.11.5+ regex behavior.
+# Keep the current Python 3.11 line and fail the build if the base ever drifts
+# below that minimum.
+RUN python3 -c 'import sys; sys.exit("Python 3.11.5 or newer is required") if sys.version_info < (3, 11, 5) else print(sys.version)'
+
 # -----------------------------------------------------------------------------
 # 2. Node.js (NodeSource) - required by Claude Code and the Codex CLI
 #
@@ -120,6 +134,7 @@ RUN set -eux; \
         "v${NODE_MAJOR}."*) ;; \
         *) echo "installed node $(node --version) is not ${NODE_MAJOR}.x" >&2; exit 1 ;; \
     esac; \
+    npm install -g npm@11.21.3; \
     npm --version
 
 # -----------------------------------------------------------------------------
@@ -156,10 +171,36 @@ RUN set -eux; \
     npm install -g --omit=dev ${NPM_AGENTS} ${EXTRA_NPM_PACKAGES}; \
     npm cache clean --force
 
+COPY scripts/patch_aider_metadata.py /tmp/patch_aider_metadata.py
+# Aider 0.86.2 pins dependencies below scanner-reported fixed versions.
+# Patch exact upstream pins and install selected direct dependency versions.
 RUN set -eux; \
     python3 -m venv /opt/agents/venv; \
     /opt/agents/venv/bin/pip install --no-cache-dir --upgrade pip setuptools wheel; \
-    /opt/agents/venv/bin/pip install --no-cache-dir aider-chat ${EXTRA_PIP_PACKAGES}; \
+    /opt/agents/venv/bin/pip install --no-cache-dir aider-chat==0.86.2 ${EXTRA_PIP_PACKAGES}; \
+    /opt/agents/venv/bin/python /tmp/patch_aider_metadata.py; \
+    /opt/agents/venv/bin/pip install --no-cache-dir --upgrade --no-deps \
+        'aiohttp==3.14.4' \
+        'anyio==4.14.2' \
+        'boto3==1.43.1' \
+        'botocore==1.43.1' \
+        'certifi==2026.10.18' \
+        'fastapi==0.136.3' \
+        'fsspec==2026.6.0' \
+        'GitPython==3.2.1' \
+        'importlib-metadata==8.0.0' \
+        'jmespath==1.0.1' \
+        'litellm==1.101.3' \
+        'pillow==13.0.0' \
+        'pydantic-settings==2.14.1' \
+        'setuptools==84.2.1' \
+        's3transfer==0.17.0' \
+        'starlette==1.3.1' \
+        'soupsieve==4.0.0' \
+        'urllib3==2.8.0' \
+        'yarl==1.25.1'; \
+    /opt/agents/venv/bin/pip check; \
+    /opt/agents/venv/bin/aider --version; \
     ln -sf /opt/agents/venv/bin/aider /usr/local/bin/aider
 
 # -----------------------------------------------------------------------------
