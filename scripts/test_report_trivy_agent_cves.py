@@ -73,11 +73,15 @@ class TrivyAgentPathTests(unittest.TestCase):
         report = {
             "Results": [
                 {
+                    "Target": "python-pkg",
                     "Packages": [
                         {
                             "Name": "setuptools",
-                            "Version": "84.2.1",
-                            "FilePath": "opt/agents/venv/lib/python3.11/site-packages/setuptools-84.2.1.dist-info/METADATA",
+                            "Version": "70.3.0",
+                            "FilePath": "",
+                            "InstalledFiles": [
+                                "opt/agents/venv/lib/python3.11/site-packages/setuptools-70.3.0.dist-info/METADATA"
+                            ],
                         }
                     ],
                     "Vulnerabilities": [
@@ -94,7 +98,7 @@ class TrivyAgentPathTests(unittest.TestCase):
         self.assertEqual(
             render_inventory(report),
             [
-                "agent dependency inventory: package=setuptools version=84.2.1 file=opt/agents/venv/lib/python3.11/site-packages/setuptools-84.2.1.dist-info/METADATA"
+                "agent dependency inventory: package=setuptools version=70.3.0 target=python-pkg file=opt/agents/venv/lib/python3.11/site-packages/setuptools-70.3.0.dist-info/METADATA"
             ],
         )
         self.assertEqual(

@@ -44,9 +44,23 @@ def render_inventory(report: object) -> list[str]:
             if not isinstance(version, str):
                 raise ValueError("target Trivy package lacks a version")
             file_path = package.get("FilePath")
-            display_path = file_path if isinstance(file_path, str) and file_path else "unknown"
+            installed_files = package.get("InstalledFiles")
+            if installed_files is None:
+                installed_files = []
+            if not isinstance(installed_files, list) or not all(
+                isinstance(path, str) for path in installed_files
+            ):
+                raise ValueError("target Trivy installed files must be a list of strings")
+            paths = [path for path in [file_path, *installed_files] if isinstance(path, str) and path]
+            metadata_paths = [
+                path for path in paths if ".dist-info/" in path or ".egg-info/" in path
+            ]
+            display_path = next(iter(metadata_paths or paths), "unknown")
+            target = result.get("Target")
+            display_target = target if isinstance(target, str) and target else "unknown"
             lines.append(
-                f"agent dependency inventory: package={name} version={version} file={display_path}"
+                "agent dependency inventory: "
+                f"package={name} version={version} target={display_target} file={display_path}"
             )
     return lines
 
