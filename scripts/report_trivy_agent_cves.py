@@ -10,17 +10,50 @@ from pathlib import Path
 TARGET_PACKAGES = frozenset({"setuptools", "soupsieve", "tar"})
 
 
-def render_findings(report: object) -> list[str]:
+def trivy_results(report: object) -> list[dict[str, object]]:
     if not isinstance(report, dict):
         raise ValueError("Trivy report must be an object")
     results = report.get("Results")
     if not isinstance(results, list):
         raise ValueError("Trivy Results must be a list")
-
-    lines: list[str] = []
+    checked_results: list[dict[str, object]] = []
     for result in results:
         if not isinstance(result, dict):
             raise ValueError("Trivy result entries must be objects")
+        checked_results.append(result)
+    return checked_results
+
+
+def render_inventory(report: object) -> list[str]:
+    lines: list[str] = []
+    for result in trivy_results(report):
+        packages = result.get("Packages")
+        if packages is None:
+            continue
+        if not isinstance(packages, list):
+            raise ValueError("Trivy Packages must be a list")
+        for package in packages:
+            if not isinstance(package, dict):
+                raise ValueError("Trivy package entries must be objects")
+            name = package.get("Name")
+            if not isinstance(name, str):
+                raise ValueError("Trivy package name must be a string")
+            if name not in TARGET_PACKAGES:
+                continue
+            version = package.get("Version")
+            if not isinstance(version, str):
+                raise ValueError("target Trivy package lacks a version")
+            file_path = package.get("FilePath")
+            display_path = file_path if isinstance(file_path, str) and file_path else "unknown"
+            lines.append(
+                f"agent dependency inventory: package={name} version={version} file={display_path}"
+            )
+    return lines
+
+
+def render_findings(report: object) -> list[str]:
+    lines: list[str] = []
+    for result in trivy_results(report):
         vulnerabilities = result.get("Vulnerabilities")
         if vulnerabilities is None:
             continue
@@ -55,12 +88,16 @@ def main() -> int:
         return 2
     try:
         report = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
+        inventory = render_inventory(report)
         lines = render_findings(report)
     except (OSError, ValueError) as error:
         print(f"could not read Trivy dependency paths: {error}", file=sys.stderr)
         return 2
+    for line in inventory:
+        print(line)
     for line in lines:
         print(line)
+    print(f"selected agent dependency inventory entries: {len(inventory)}")
     print(f"selected agent dependency findings: {len(lines)}")
     return 0
 

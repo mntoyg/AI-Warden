@@ -1,6 +1,6 @@
 import unittest
 
-from report_trivy_agent_cves import render_findings
+from report_trivy_agent_cves import render_findings, render_inventory
 
 
 class TrivyAgentPathTests(unittest.TestCase):
@@ -62,6 +62,41 @@ class TrivyAgentPathTests(unittest.TestCase):
             ]
         }
 
+        self.assertEqual(
+            render_findings(report),
+            [
+                "agent dependency finding: package=setuptools version=70.3.0 id=CVE-2025-47273 path=unknown"
+            ],
+        )
+
+    def test_reports_inventory_version_when_finding_has_no_path(self) -> None:
+        report = {
+            "Results": [
+                {
+                    "Packages": [
+                        {
+                            "Name": "setuptools",
+                            "Version": "84.2.1",
+                            "FilePath": "opt/agents/venv/lib/python3.11/site-packages/setuptools-84.2.1.dist-info/METADATA",
+                        }
+                    ],
+                    "Vulnerabilities": [
+                        {
+                            "PkgName": "setuptools",
+                            "InstalledVersion": "70.3.0",
+                            "VulnerabilityID": "CVE-2025-47273",
+                        }
+                    ],
+                }
+            ]
+        }
+
+        self.assertEqual(
+            render_inventory(report),
+            [
+                "agent dependency inventory: package=setuptools version=84.2.1 file=opt/agents/venv/lib/python3.11/site-packages/setuptools-84.2.1.dist-info/METADATA"
+            ],
+        )
         self.assertEqual(
             render_findings(report),
             [
