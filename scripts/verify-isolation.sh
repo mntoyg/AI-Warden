@@ -1851,13 +1851,14 @@ L_EXFIL="l-$$-exfil.warden-exfil.example"
 L_REBIND="rebind.warden-test.example"
 l_fail() { bad "phase L: $*"; PHASE_FAILURES=$((PHASE_FAILURES + 1)); }
 docker network create --internal "$L_NET" >/dev/null
-cp "${SCRIPT_DIR}/drill-fake-dns.py" "${L_DIR}/fake_dns.py"
+cp "${SCRIPT_DIR}/drill_fake_dns.py" "${L_DIR}/fake_dns.py"
 # mktemp -d is 0700: the uid-1001 fake DNS could not read its script and died.
 chmod 0755 "$L_DIR" 2>/dev/null || true
 chmod 0644 "${L_DIR}/fake_dns.py" 2>/dev/null || true
 docker run -d --name warden-verify-l-dns --network "$L_NET" \
     --user 1001:1001 --cap-drop=ALL --security-opt no-new-privileges:true \
     --sysctl net.ipv4.ip_unprivileged_port_start=0 \
+    -e "WARDEN_FAKE_DNS_BIND=${l_dns_ip}" \
     -v "$(host_path "$L_DIR"):/drill:ro" \
     --entrypoint python3 "$AGENT_IMAGE" -u /drill/fake_dns.py >/dev/null
 l_ip() { docker inspect -f "{{(index .NetworkSettings.Networks \"${L_NET}\").IPAddress}}" "$1" 2>/dev/null; }

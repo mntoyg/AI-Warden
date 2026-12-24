@@ -81,6 +81,9 @@ jobs:
       - name: notebook collectors (unit tests)
         run: cd notebook && python3 -m unittest discover -s . -p 'test_*.py' -v
 
+      - name: fake DNS bind address must be specific
+        run: python3 -m unittest discover -s scripts -p 'test_*.py' -v
+
       - name: shellcheck
         run: |
           docker run --rm -v "$PWD:/mnt" -w /mnt koalaman/shellcheck:stable \

@@ -1,8 +1,8 @@
-# Active Task: Agent Image CVE Remediation
+# Active Task: Agent Image and Code Scanning Remediation
 
 ## Goal
 
-Triage and remediate fixed HIGH/CRITICAL vulnerabilities in the bundled agent image, then make the scan an enforceable CI gate without weakening isolation checks.
+Triage and remediate fixed HIGH/CRITICAL vulnerabilities in the bundled agent image and the verified CodeQL alert, then make the scan an enforceable CI gate without weakening isolation checks.
 
 ## Current Evidence
 
@@ -15,7 +15,8 @@ Triage and remediate fixed HIGH/CRITICAL vulnerabilities in the bundled agent im
 - A read of Aider's current upstream `requirements/common-constraints.txt` still showed `anyio==4.12.1`, `gitpython==3.1.46`, `litellm==1.82.3`, and `pillow==12.1.1`. Its current constraints do not yet meet the scan's fixed versions for those packages.
 - The current npm release is 12.2.3 and requires Node `^22.22.2 || ^24.15.0 || >=26.0.0`, while this image intentionally stays on Node 20. npm 11.21.3 supports Node `^20.17.0 || >=22.9.0`. Its upstream lock resolves tar 7.5.22 and cross-spawn 7.0.6. In the PR #17 Trivy output, cross-spawn no longer appears, but `tar` 7.5.22 has 22 HIGH CVE records, with reported fixes split across 7.5.24, 8.0.0, and 8.0.2. This needs package compatibility review before another npm override.
 - `core/Dockerfile` pins npm 11.21.3 after Node installation. PR #17 run `51507449866` built and scanned the image. The Node report changed from 36 HIGH/2 CRITICAL to 22 HIGH/0 CRITICAL, and its 22 current records all identify `tar` 7.5.22. The Python report remains 97 HIGH/11 CRITICAL. The Dockerfile still installs the agent CLIs and Aider without a committed lock file.
-- GitHub Security settings now show Dependency Graph and Dependabot alerts enabled. The first Dependabot check showed 0 open alerts. CodeQL default setup for GitHub Actions and Python was enabled and its initial full scan is starting; Code Scanning currently shows 0 alerts. Secret scanning is enabled.
+- GitHub Security settings show Dependency Graph and Dependabot alerts enabled. The latest Dependabot check showed 0 open alerts. CodeQL default setup for GitHub Actions and Python is enabled; its first scan opened one Medium alert for the phase-L fake DNS helper. Secret scanning is enabled.
+- CodeQL's first scan later showed one open Medium alert on `main`: `py/bind-socket-all-network-interfaces` at `scripts/drill-fake-dns.py:12`. The helper is copied into a Docker network created with `--internal` by phase L. The planned fix binds only to the DNS container's explicit network IP, with a regression test that rejects unspecified and malformed addresses.
 
 ## Baseline
 
@@ -42,8 +43,8 @@ Bundled agent image dependency graph, image build behavior, CVE scan policy, and
 - Fixes can break CLI compatibility or introduce new HIGH/CRITICAL findings.
 - CVE counts may include duplicate package/CVE records or findings without an applicable runtime path; triage before changing policy.
 - Docker Desktop is currently inaccessible from this environment, so image-level verification cannot run here.
-- CodeQL's initial scan is still starting, so its empty alert view is not evidence that the codebase has no findings.
+- The CodeQL alert was discovered in a phase-L test helper. The test network is internal-only, which limits reachability, but the helper still binds every interface and should use its assigned network IP.
 
 ## Current Blocker / Next
 
-PR #17 CI run `51507449866` passed static analysis, the CVE scan, and all three isolation jobs. Python critical dependency pins remain unresolved and need compatibility evidence because Aider's upstream constraints still pin older versions. Node still has 22 HIGH `tar` records. Dependabot and CodeQL default setup are enabled under owner authorization. Keep PR #17 Draft and do not merge without separate approval.
+PR #17 CI run `51507449866` passed static analysis, the CVE scan, and all three isolation jobs. The CodeQL alert fix and its regression test are implemented on this branch and await CI validation; the alert on `main` remains open until merge and rescan. Python critical dependency pins remain unresolved and need compatibility evidence because Aider's upstream constraints still pin older versions. Node still has 22 HIGH `tar` records. Dependabot and CodeQL default setup are enabled under owner authorization. Keep PR #17 Draft and do not merge without separate approval.
