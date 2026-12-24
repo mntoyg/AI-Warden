@@ -174,7 +174,7 @@ RUN set -eux; \
         'importlib-metadata==8.0.0' \
         'litellm==1.102.2' \
         'pillow==13.0.0' \
-        'soupsieve==3.0.2' \
+        'soupsieve==2.8.4' \
         'urllib3==2.8.0'; \
     /opt/agents/venv/bin/pip check; \
     /opt/agents/venv/bin/aider --version; \

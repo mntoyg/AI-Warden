@@ -35,7 +35,7 @@ Package description.
         self.assertIn("Requires-Dist: litellm==1.102.2", patched)
         self.assertIn("Requires-Dist: pillow==13.0.0", patched)
         self.assertIn('Requires-Dist: pillow==13.0.0; extra == "dev"', patched)
-        self.assertIn("Requires-Dist: soupsieve==3.0.2", patched)
+        self.assertIn("Requires-Dist: soupsieve==2.8.4", patched)
         self.assertIn("Requires-Dist: urllib3==2.8.0", patched)
         self.assertIn("Requires-Dist: requests>=2.31", patched)
         self.assertIn("Package description.", patched)
