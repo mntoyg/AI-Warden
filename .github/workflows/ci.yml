@@ -15,6 +15,8 @@
 
 name: CI
 
+run-name: CI ${{ github.event_name }} ${{ github.event.pull_request.number || github.ref_name }}
+
 # Cancel only superseded runs for the same pull request. Every non-PR event gets
 # its own group, so main/tag/schedule/manual runs never cancel one another.
 concurrency:
